@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import sql from "@/lib/db";
 import { isUnlocked } from "@/lib/session";
 import { LIMITS, clamp } from "@/lib/limits";
-import { completedSql, elapsedDaysSql } from "@/lib/sqlRules";
+import { succeededSql, elapsedDaysSql } from "@/lib/sqlRules";
 import { failure, isId, locked, refusal, serverError } from "@/lib/api";
 
 /** Failed. Three cases, each one atomic SQL statement whose WHERE holds
@@ -14,7 +14,7 @@ import { failure, isId, locked, refusal, serverError } from "@/lib/api";
  *    and is logged; a run under a day is just an accidental start.
  *  - Accept Challenge, running: do or die. Counts, is logged, and goes
  *    straight to the archive with the closing note (required). No restart.
- *  - Completed, paused, archived or Infinite: refused. */
+ *  - Succeeded, paused, archived or Infinite: refused. */
 export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
   if (!(await isUnlocked())) return locked();
   const { id } = await params;
@@ -36,7 +36,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
           select id, start_date, ${elapsedDaysSql()} as days
           from streaks
           where id = ${id} and type = 'challenge' and archived = false
-            and start_date is not null and not ${completedSql()}
+            and start_date is not null and not ${succeededSql()}
           for update
         ), upd as (
           update streaks s set
@@ -63,7 +63,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
           select id, start_date, ${elapsedDaysSql()} as days
           from streaks
           where id = ${id} and type = 'legend' and archived = false
-            and start_date is not null and not ${completedSql()}
+            and start_date is not null and not ${succeededSql()}
           for update
         ), upd as (
           update streaks s set

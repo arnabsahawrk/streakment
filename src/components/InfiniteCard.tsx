@@ -65,6 +65,7 @@ function InfiniteCard({ streak, onSaved }: { streak: Streak; onSaved: (s: Streak
 
       <div className={`relative flex flex-col items-center text-center ${v.isStopped ? "opacity-60" : ""}`}>
         <h3 className="break-words px-4 text-lg font-semibold">{streak.name}</h3>
+        <p className="mt-1 max-w-xs break-words text-center text-xs text-paper-dim">{streak.why_note}</p>
 
         <div className="mt-5">
           <InfiniteMark faded={v.isStopped} />

@@ -9,8 +9,9 @@ import { NOTIFY_EMAIL } from "@/lib/config";
 import { failure, locked, serverError } from "@/lib/api";
 
 /** Not archived: every layer (challenge, legend, infinite), oldest first.
- *  `?archived=true`: the archive, newest first, each marked when that Legend
- *  went on as an Infinite streakment. */
+ *  `?archived=true`: everything that has ended, newest first: archived
+ *  Challenges and Legends (each Legend marked when it went on as an Infinite
+ *  streakment) and Infinite streakments that were stopped for good. */
 export async function GET(req: Request) {
   if (!(await isUnlocked())) return locked();
 
@@ -21,8 +22,8 @@ export async function GET(req: Request) {
           select s.*,
                  exists(select 1 from streaks i where i.infinite_from = s.id) as continued_as_infinite
           from streaks s
-          where s.archived = true
-          order by s.archived_at desc
+          where s.archived = true or s.stopped_at is not null
+          order by coalesce(s.archived_at, s.stopped_at) desc
         `
       : await sql`select * from streaks where archived = false order by created_at asc`;
     return NextResponse.json(rows);
@@ -32,7 +33,7 @@ export async function GET(req: Request) {
 }
 
 /** Starts an Accept Challenge or a Become Legend. An Infinite streakment is
- *  never made here: only "Archive and Infinite" on a completed Legend makes one. */
+ *  never made here: only "Archive and Infinite" on a succeeded Legend makes one. */
 export async function POST(req: Request) {
   if (!(await isUnlocked())) return locked();
 
@@ -42,7 +43,7 @@ export async function POST(req: Request) {
   const type = body?.type;
 
   if (type === "infinite") {
-    return failure("An Infinite streakment can only be made from a completed Legend.", 400);
+    return failure("An Infinite streakment can only be made from a Legend that has succeeded.", 400);
   }
   if (type !== "challenge" && type !== "legend") {
     return failure("Choose Accept Challenge or Become Legend.", 400);

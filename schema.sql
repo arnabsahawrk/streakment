@@ -51,13 +51,13 @@ insert into user_settings (singleton) values (true) on conflict do nothing;
 --                       then stops. Failed sends it back to the
 --                       beginning, paused until Begin.
 --  type = 'infinite'  : Infinite Streakment. Made only by "Archive and
---                       Infinite" on a completed Legend. Counts with no
+--                       Infinite" on a succeeded Legend. Counts with no
 --                       limit until Stop, then it is frozen for good.
 --
 --  start_date null = paused (Legend only).
 --  Day counts are always worked out from start_date, never stored, so
 --  there is no counter to keep in sync and no job needed to make the
---  numbers move. "Completed" is worked out the same way.
+--  numbers move. "Succeeded" is worked out the same way.
 -- ------------------------------------------------------------
 
 create table if not exists streaks (

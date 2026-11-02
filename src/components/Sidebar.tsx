@@ -2,7 +2,6 @@
 
 import { Archive, BookOpen, ChartColumn, Flame, Settings as Cog, X } from "lucide-react";
 import { motion } from "motion/react";
-import PathStrip from "./PathStrip";
 
 const PHILOSOPHY_URL =
   "https://app.notion.com/p/arnabsahawrk/STREAKMENT-PHILOSOPHY-3aeb14a91aeb80c5b8d8cd3fa66023ee";
@@ -45,9 +44,9 @@ export default function Sidebar({
           if (info.offset.x > 80 || info.velocity.x > 500) onClose();
         }}
         style={{ touchAction: "pan-y" }}
-        className="no-scrollbar contain-scroll relative ml-auto flex h-full w-[88vw] max-w-sm flex-col overflow-y-auto border-l border-ember-line bg-ash-raised p-5"
+        className="no-scrollbar contain-scroll relative ml-auto flex h-full w-72 max-w-[85vw] flex-col overflow-y-auto border-l border-ember-line bg-ash-raised p-5"
       >
-        <div className="mb-3 flex items-start justify-between">
+        <div className="mb-6 flex items-start justify-between">
           <div className="flex items-center gap-2.5">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
@@ -66,10 +65,6 @@ export default function Sidebar({
             <X size={18} />
           </button>
         </div>
-
-        {/* The three layers, straight under the brand: one line when there is
-            room, breaking at an arrow (never inside a name) when there isn't. */}
-        <PathStrip className="mb-6 text-[10px] tracking-tight text-paper-dim" />
 
         <nav className="flex flex-col gap-1">
           {[

@@ -77,14 +77,14 @@ export function reachedCap(row: RuleRow, asOf: string | Date | number = new Date
   return currentStreakDays(row.start_date, endOf(row, asOf)) >= cap;
 }
 
-/** Completed = reached its cap and not archived yet. Never stored. */
-export function isCompleted(row: RuleRow, asOf: string | Date | number = new Date()): boolean {
+/** Succeeded = reached its cap and not archived yet. Never stored. */
+export function isSucceeded(row: RuleRow, asOf: string | Date | number = new Date()): boolean {
   return !row.archived && reachedCap(row, asOf);
 }
 
-/** When it completes (or completed): start plus the cap, in ms. Null for
+/** When it succeeds (or succeeded): start plus the cap, in ms. Null for
  *  Infinite and for a paused Legend. */
-export function completionMs(row: RuleRow): number | null {
+export function succeededAtMs(row: RuleRow): number | null {
   const cap = capOf(row);
   if (cap === null || !row.start_date) return null;
   return ms(row.start_date) + cap * DAY_MS;

@@ -3,11 +3,11 @@ import assert from "node:assert/strict";
 import {
   DAY_MS,
   capOf,
-  completionMs,
+  succeededAtMs,
   currentStreakDays,
   daysOf,
   endOf,
-  isCompleted,
+  isSucceeded,
   isPaused,
   isStopped,
   kindOf,
@@ -48,15 +48,15 @@ test("a challenge counts to its goal and then stops completely", () => {
   assert.equal(daysOf(c, at(21)), 21);
   assert.equal(daysOf(c, at(22)), 21, "no 22 days");
   assert.equal(daysOf(c, at(400)), 21, "never counts past the goal");
-  assert.equal(isCompleted(c, at(21, -1)), false);
-  assert.equal(isCompleted(c, at(21)), true);
-  assert.equal(isCompleted(c, at(400)), true);
+  assert.equal(isSucceeded(c, at(21, -1)), false);
+  assert.equal(isSucceeded(c, at(21)), true);
+  assert.equal(isSucceeded(c, at(400)), true);
 });
 
-test("a one-day challenge completes after exactly 24 hours", () => {
+test("a one-day challenge succeeds after exactly 24 hours", () => {
   const c = challenge(1);
-  assert.equal(isCompleted(c, at(0, DAY_MS - 1)), false);
-  assert.equal(isCompleted(c, at(1)), true);
+  assert.equal(isSucceeded(c, at(0, DAY_MS - 1)), false);
+  assert.equal(isSucceeded(c, at(1)), true);
 });
 
 test("a legend counts to 365 and stops: never 366, never 999+", () => {
@@ -65,16 +65,16 @@ test("a legend counts to 365 and stops: never 366, never 999+", () => {
   assert.equal(daysOf(l, at(365)), 365);
   assert.equal(daysOf(l, at(366)), 365);
   assert.equal(daysOf(l, at(5000)), 365);
-  assert.equal(isCompleted(l, at(364, DAY_MS - 1)), false);
-  assert.equal(isCompleted(l, at(365)), true);
+  assert.equal(isSucceeded(l, at(364, DAY_MS - 1)), false);
+  assert.equal(isSucceeded(l, at(365)), true);
 });
 
-test("infinite has no cap and is never 'completed'", () => {
+test("infinite has no cap and is never 'succeeded'", () => {
   const i = infinite();
   assert.equal(daysOf(i, at(369)), 369);
   assert.equal(daysOf(i, at(1500)), 1500);
   assert.equal(reachedCap(i, at(1500)), false);
-  assert.equal(isCompleted(i, at(1500)), false);
+  assert.equal(isSucceeded(i, at(1500)), false);
 });
 
 test("an infinite made on day 369 of a legend starts at 369, not 365 or 0", () => {
@@ -97,12 +97,12 @@ test("an archived row counts to archived_at and no further", () => {
   const failedChallenge = challenge(21, { archived: true, archived_at: new Date(at(8, 3 * 3_600_000)) });
   assert.equal(daysOf(failedChallenge, at(100)), 8);
   assert.equal(reachedCap(failedChallenge, at(100)), false);
-  assert.equal(isCompleted(failedChallenge, at(100)), false);
+  assert.equal(isSucceeded(failedChallenge, at(100)), false);
 
   const finished = challenge(21, { archived: true, archived_at: new Date(at(30)) });
   assert.equal(daysOf(finished, at(100)), 21, "capped at the goal even if archived late");
   assert.equal(reachedCap(finished, at(100)), true);
-  assert.equal(isCompleted(finished, at(100)), false, "archived is no longer 'completed'");
+  assert.equal(isSucceeded(finished, at(100)), false, "archived is no longer 'succeeded'");
 
   const convertedLegend = legend({ archived: true, archived_at: new Date(at(369)) });
   assert.equal(daysOf(convertedLegend, at(900)), 365);
@@ -113,19 +113,19 @@ test("an archived row counts to archived_at and no further", () => {
   assert.equal(reachedCap(earlyLegend, at(900)), false);
 });
 
-test("a paused legend (no start date) is zero, not completed, and paused", () => {
+test("a paused legend (no start date) is zero, not succeeded, and paused", () => {
   const p = legend({ start_date: null });
   assert.equal(daysOf(p, at(500)), 0);
-  assert.equal(isCompleted(p, at(500)), false);
+  assert.equal(isSucceeded(p, at(500)), false);
   assert.equal(reachedCap(p, at(500)), false);
   assert.equal(isPaused(p), true);
   assert.equal(isPaused(legend()), false);
   assert.equal(isPaused(legend({ start_date: null, archived: true })), false);
 });
 
-test("completion moment is start plus the cap; none for infinite or paused", () => {
-  assert.equal(completionMs(challenge(7)), T0 + 7 * DAY_MS);
-  assert.equal(completionMs(legend()), T0 + 365 * DAY_MS);
-  assert.equal(completionMs(infinite()), null);
-  assert.equal(completionMs(legend({ start_date: null })), null);
+test("success moment is start plus the cap; none for infinite or paused", () => {
+  assert.equal(succeededAtMs(challenge(7)), T0 + 7 * DAY_MS);
+  assert.equal(succeededAtMs(legend()), T0 + 365 * DAY_MS);
+  assert.equal(succeededAtMs(infinite()), null);
+  assert.equal(succeededAtMs(legend({ start_date: null })), null);
 });

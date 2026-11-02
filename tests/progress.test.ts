@@ -33,15 +33,15 @@ test("running challenge: one day left reads singular", () => {
   assert.equal(viewOf(challenge(1), at(0)).line, "1 day to go");
 });
 
-test("completed challenge: the goal, 'Completed' said once, only Finish and Archive", () => {
+test("succeeded challenge: the goal, 'Succeeded' said once, only Finish and Archive", () => {
   const v = viewOf(challenge(21), at(40));
-  assert.equal(v.isCompleted, true);
+  assert.equal(v.isSucceeded, true);
   assert.equal(v.days, 21, "never 22, never 40");
   assert.equal(v.daysLabel, "21");
   assert.equal(v.progress, 1);
   assert.equal(v.line, "", "the badge says it; the line goes quiet");
   assert.equal(v.caption, "OF 21 DAYS");
-  assert.equal(v.badge, "Completed");
+  assert.equal(v.badge, "Succeeded");
   assert.equal(v.color, getTier(21).solid, "finishing keeps the colour of its last day");
   assert.deepEqual(
     [v.canFail, v.canRename, v.canFinish, v.canArchiveInfinite, v.canArchiveEarly],
@@ -51,7 +51,7 @@ test("completed challenge: the goal, 'Completed' said once, only Finish and Arch
 
 test("a 365-day challenge ends in the Legend foil", () => {
   const v = viewOf(challenge(365), at(365));
-  assert.equal(v.isCompleted, true);
+  assert.equal(v.isSucceeded, true);
   assert.equal(v.paint.foil, true);
   assert.equal(v.paint.css, FOIL_PAINT.css);
 });
@@ -81,9 +81,9 @@ test("a new legend is Day Zero in grey with Begin up next", () => {
   assert.equal(v.paint.css, NEUTRAL_PAINT.css);
 });
 
-test("completed legend: 365, 'Legend' said once, two buttons, stops counting", () => {
+test("succeeded legend: 365, 'Legend' said once, two buttons, stops counting", () => {
   const v = viewOf(legend(), at(500));
-  assert.equal(v.isCompleted, true);
+  assert.equal(v.isSucceeded, true);
   assert.equal(v.days, 365);
   assert.equal(v.daysLabel, "365");
   assert.equal(v.badge, "Legend");
@@ -142,7 +142,7 @@ test("stopped infinite: frozen count, faded, no buttons, no shimmer", () => {
   );
 });
 
-test("the pencil: once, never after completion, never on infinite, never archived", () => {
+test("the pencil: once, never after it succeeds, never on infinite, never archived", () => {
   assert.equal(viewOf(challenge(21), at(2)).canRename, true);
   assert.equal(viewOf(challenge(21, { renamed: true }), at(2)).canRename, false);
   assert.equal(viewOf(challenge(21), at(21)).canRename, false);
@@ -154,11 +154,26 @@ test("the pencil: once, never after completion, never on infinite, never archive
 });
 
 test("archive results: capped, plain, and never past the goal or 365", () => {
-  assert.equal(resultOf(challenge(21, { archived: true, archived_at: new Date(at(100)) })).text, "Completed: 21 of 21 days");
+  assert.equal(resultOf(challenge(21, { archived: true, archived_at: new Date(at(100)) })).text, "Succeeded: 21 of 21 days");
   const failed = resultOf(challenge(21, { archived: true, archived_at: new Date(at(8)) }));
   assert.equal(failed.text, "Failed: 8 of 21 days");
   assert.equal(failed.tone, "failed");
-  assert.equal(resultOf(legend({ archived: true, archived_at: new Date(at(369)) })).text, "Completed: 365 of 365 days");
+  assert.equal(resultOf(legend({ archived: true, archived_at: new Date(at(369)) })).text, "Succeeded: 365 of 365 days");
   assert.equal(resultOf(legend({ archived: true, archived_at: new Date(at(120)) })).text, "Archived at 120 days");
   assert.equal(resultOf(legend({ archived: true, start_date: null, archived_at: new Date(at(120)) })).text, "Archived while paused");
+});
+
+test("only a Become Legend has a journey (a Challenge fails once and ends)", () => {
+  assert.equal(viewOf(challenge(21), at(5)).canJourney, false);
+  assert.equal(viewOf(challenge(21), at(40)).canJourney, false);
+  assert.equal(viewOf(legend(), at(5)).canJourney, true);
+  assert.equal(viewOf(legend({ start_date: null }), at(5)).canJourney, true);
+  assert.equal(viewOf(legend(), at(500)).canJourney, true);
+  assert.equal(viewOf(infinite(), at(400)).canJourney, false);
+});
+
+test("a stopped Infinite reads 'Stopped at N days' in the archive", () => {
+  const r = resultOf(infinite({ stopped_at: new Date(at(640)) }));
+  assert.equal(r.text, "Stopped at 640 days");
+  assert.equal(r.tone, "archived");
 });

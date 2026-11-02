@@ -70,7 +70,7 @@ export function FailChallengeDialog({
   );
 }
 
-/** Finish and Archive: a completed Challenge or Legend. */
+/** Finish and Archive: a succeeded Challenge or Legend. */
 export function FinishDialog({
   name,
   busy,
@@ -105,7 +105,7 @@ export function FinishDialog({
   );
 }
 
-/** Archive and Infinite: a completed Legend only. */
+/** Archive and Infinite: a succeeded Legend only. */
 export function ArchiveInfiniteDialog({
   name,
   day,
@@ -161,7 +161,7 @@ export function ArchiveEarlyDialog({
   const [reason, setReason] = useState("");
   return (
     <Modal title="Archive early?" onClose={onCancel}>
-      <Lead>This ends it before 365 days. It moves to the archive as not completed.</Lead>
+      <Lead>This ends it before 365 days. It moves to the archive without succeeding.</Lead>
       <Note label="Closing note" value={reason} onChange={setReason} max={LIMITS.closingNote} placeholder="Why am I ending it? Be honest." />
       <ErrorLine text={error} />
       <Buttons

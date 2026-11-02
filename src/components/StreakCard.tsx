@@ -27,7 +27,7 @@ type Busy = "fail" | "begin" | "archive" | "mute" | "rename" | null;
 type DialogName = "fail" | "finish" | "infinite" | "early" | "rename" | null;
 
 /** One Accept Challenge or Become Legend card, in every state: running,
- *  paused (Legend), completed (Challenge or Legend). Infinite has its own
+ *  paused (Legend), succeeded (Challenge or Legend). Infinite has its own
  *  card. Everything it shows comes from `viewOf`, so it can't disagree with
  *  the rules the server enforces. */
 function StreakCard({
@@ -53,28 +53,28 @@ function StreakCard({
   // number flips on its own, even on a card left open overnight.
   const clockNow = useDayClock(streak.start_date);
   const v = viewOf(streak, clockNow);
-  /** The real days since it began. A completed Legend shows 365 but may be
+  /** The real days since it began. A succeeded Legend shows 365 but may be
    *  well past it; "Archive and Infinite" continues from the real number. */
   const realDays = currentStreakDays(streak.start_date, clockNow);
 
   // Confetti, only when the count goes UP while this card is on screen and
-  // lands on a milestone or the goal, or when it becomes completed. Never on
+  // lands on a milestone or the goal, or when it becomes succeeded. Never on
   // page load: what was already true when the card appeared is not news.
-  const seen = useRef({ days: v.days, completed: v.isCompleted });
+  const seen = useRef({ days: v.days, succeeded: v.isSucceeded });
   useEffect(() => {
     const before = seen.current;
-    seen.current = { days: v.days, completed: v.isCompleted };
+    seen.current = { days: v.days, succeeded: v.isSucceeded };
     const onStep = v.kind === "challenge" ? v.days === v.goalDays : TIERS.some((t) => t.min === v.days);
-    const justCompleted = v.isCompleted && !before.completed;
-    if (!(v.days > before.days && onStep) && !justCompleted) return;
+    const justSucceeded = v.isSucceeded && !before.succeeded;
+    if (!(v.days > before.days && onStep) && !justSucceeded) return;
 
     let cancelled = false;
     // Loaded only at the moment it's needed: most visits never see it.
     import("canvas-confetti").then(({ default: confetti }) => {
       if (cancelled) return;
       confetti({
-        particleCount: justCompleted ? 150 : 90,
-        spread: justCompleted ? 100 : 75,
+        particleCount: justSucceeded ? 150 : 90,
+        spread: justSucceeded ? 100 : 75,
         origin: { y: 0.6 },
         colors: v.paint.foil ? [GOLD, "#FF8AD0", "#A58BFF", "#5DE2FF", "#F2ECE3"] : [v.color, "#F2ECE3"],
       });
@@ -85,7 +85,7 @@ function StreakCard({
       cancelled = true;
       clearTimeout(t);
     };
-  }, [v.days, v.isCompleted, v.kind, v.goalDays, v.color, v.paint.foil]);
+  }, [v.days, v.isSucceeded, v.kind, v.goalDays, v.color, v.paint.foil]);
 
   function open(name: Exclude<DialogName, null>) {
     setErr(null);
@@ -152,9 +152,9 @@ function StreakCard({
   const iconButton =
     "press flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-paper-dim hover:text-paper disabled:opacity-40 min-[380px]:h-10 min-[380px]:w-10";
 
-  // A completed card gets a hairline border in its own gradient (the foil
+  // A succeeded card gets a hairline border in its own gradient (the foil
   // drifts slowly); a running one a soft tint of its colour.
-  const frame = v.isCompleted
+  const frame = v.isSucceeded
     ? {
         border: "1px solid transparent",
         backgroundImage: `linear-gradient(#1C1815, #1C1815), ${v.paint.css}`,
@@ -168,7 +168,7 @@ function StreakCard({
       animate={pulse ? { scale: [1, 1.02, 1] } : { scale: 1 }}
       transition={{ duration: 0.7, ease: "easeOut" }}
       className={`relative overflow-hidden rounded-2xl px-4 pb-3 pt-6 sm:px-6 ${
-        v.isCompleted ? (v.paint.foil ? "sm-foil-border" : "") : "border bg-ash-raised"
+        v.isSucceeded ? (v.paint.foil ? "sm-foil-border" : "") : "border bg-ash-raised"
       }`}
       style={frame}
     >
@@ -200,7 +200,7 @@ function StreakCard({
                 <p className="mt-2 text-[10px] uppercase tracking-[0.25em] text-paper-dim">{v.caption}</p>
               </div>
             ) : (
-              <StreakCounter value={v.days} caption={v.caption} paint={v.paint} live={!v.isCompleted} shimmer={v.paint.foil} />
+              <StreakCounter value={v.days} caption={v.caption} paint={v.paint} live={!v.isSucceeded} shimmer={v.paint.foil} />
             )}
           </ProgressRing>
         </div>
@@ -217,7 +217,7 @@ function StreakCard({
         {v.line && <p className="mt-3 max-w-xs text-sm font-bold text-paper">{v.line}</p>}
         {v.detail && <p className="mt-1.5 max-w-xs text-xs text-paper-dim">{v.detail}</p>}
 
-        {!v.isPaused && !v.isCompleted && streak.start_date && (
+        {!v.isPaused && !v.isSucceeded && streak.start_date && (
           <p className={liveLine}>
             <NextDay start={streak.start_date} />
           </p>
@@ -277,9 +277,11 @@ function StreakCard({
             <button onClick={() => setRoadmapOpen(true)} aria-label="Open roadmap" className={iconButton}>
               <Route size={18} />
             </button>
-            <button onClick={() => setJourneyOpen(true)} aria-label="Open journey" className={iconButton}>
-              <History size={18} />
-            </button>
+            {v.canJourney && (
+              <button onClick={() => setJourneyOpen(true)} aria-label="Open journey" className={iconButton}>
+                <History size={18} />
+              </button>
+            )}
             {v.canArchiveEarly && (
               <button onClick={() => open("early")} aria-label="Archive early" className={iconButton}>
                 <Flag size={18} />
@@ -366,7 +368,7 @@ function StreakCard({
           />
         )}
         {roadmapOpen && <RoadmapSheet key="roadmap" streakId={streak.id} onClose={() => setRoadmapOpen(false)} />}
-        {journeyOpen && <JourneySheet key="journey" streakId={streak.id} onClose={() => setJourneyOpen(false)} />}
+        {journeyOpen && v.canJourney && <JourneySheet key="journey" streakId={streak.id} onClose={() => setJourneyOpen(false)} />}
       </AnimatePresence>
     </motion.div>
   );

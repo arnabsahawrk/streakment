@@ -3,13 +3,14 @@
 import { now, useDisplay } from "@/lib/clock";
 import { dayWord, fmtNum, typeLabel } from "@/lib/format";
 import { resultOf, viewOf } from "@/lib/progress";
+import { get } from "@/lib/request";
 import type { FailEntry, Streak } from "@/lib/types";
 import { useEffect, useState } from "react";
 import Loading from "./Loading";
 import Modal from "./Modal";
 
 const DT = "text-[11px] uppercase tracking-wide text-paper-dim";
-const TONE = { completed: "#FFC233", failed: "#F0877F", archived: "#F2ECE3" } as const;
+const TONE = { succeeded: "#FFC233", failed: "#F0877F", archived: "#F2ECE3" } as const;
 
 /** The journey of one streakment, running or archived: when it began, how
  *  often it failed, how far it got, and every fail with its dates and note.
@@ -22,10 +23,11 @@ export default function HistorySheet({ streakId, onClose }: { streakId: string; 
 
   useEffect(() => {
     let off = false;
-    fetch(`/api/streaks/${streakId}/detail`)
-      .then((r) => (r.ok ? r.json() : Promise.reject()))
-      .then((next) => !off && setData(next))
-      .catch(() => !off && setFailed(true));
+    get<{ streak: Streak; fails: FailEntry[] }>(`/api/streaks/${streakId}/detail`).then((r) => {
+      if (off) return;
+      if (r.ok) setData(r.data);
+      else setFailed(true);
+    });
     return () => {
       off = true;
     };

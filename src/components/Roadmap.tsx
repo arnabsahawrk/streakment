@@ -22,7 +22,7 @@ function standingOn(v: StreakView): number {
 
 /** The climb: ten stations in their own gradients, joined by a rope. Every
  *  station already passed is filled and lit, the one you stand on glows and
- *  says "here now", and what is ahead stays readable but cold. A completed
+ *  says "here now", and what is ahead stays readable but cold. A succeeded
  *  Legend has every station reached. */
 export function LegendRoadmap({ view }: { view: StreakView }) {
   const current = standingOn(view);
@@ -54,10 +54,10 @@ export function LegendRoadmap({ view }: { view: StreakView }) {
                   style={{
                     background: reached ? step.css : "transparent",
                     border: reached ? "none" : `2px solid ${OFF}`,
-                    boxShadow: here && !view.isCompleted ? `0 0 0 5px ${step.glow}` : undefined,
+                    boxShadow: here && !view.isSucceeded ? `0 0 0 5px ${step.glow}` : undefined,
                   }}
                 >
-                  {here && !view.isCompleted ? (
+                  {here && !view.isSucceeded ? (
                     <Flame size={13} style={{ color: INK }} />
                   ) : reached ? (
                     <Check size={13} strokeWidth={3} style={{ color: INK }} />
@@ -100,7 +100,7 @@ export function LegendRoadmap({ view }: { view: StreakView }) {
                       className="rounded px-1.5 py-0.5 font-mono text-[10px] uppercase tracking-wide"
                       style={{ color: step.solid, backgroundColor: step.glow }}
                     >
-                      {view.isCompleted ? "completed" : "here now"}
+                      {view.isSucceeded ? "succeeded" : "here now"}
                     </span>
                   )}
                 </div>
@@ -114,7 +114,7 @@ export function LegendRoadmap({ view }: { view: StreakView }) {
 }
 
 /** A challenge has no ladder, only the distance: one stone per day, each lit
- *  in the colour of its own day on the same scale. A completed challenge is
+ *  in the colour of its own day on the same scale. A succeeded challenge is
  *  full. Past 60 days a bar takes over, so it never becomes a wall of stones. */
 export function ChallengeRoadmap({ view }: { view: StreakView }) {
   const goal = view.goalDays ?? 0;
@@ -124,8 +124,8 @@ export function ChallengeRoadmap({ view }: { view: StreakView }) {
   return (
     <div>
       <p className="mb-4 text-xs text-paper-dim">
-        {view.isCompleted
-          ? `Completed. ${goal} of ${goal} ${dayWord(goal)}.`
+        {view.isSucceeded
+          ? `Succeeded. ${goal} of ${goal} ${dayWord(goal)}.`
           : `${toGo} ${dayWord(toGo)} to go.`}
       </p>
 

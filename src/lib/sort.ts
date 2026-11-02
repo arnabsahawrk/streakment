@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from "react";
-import { daysOf, isCompleted, isStopped, type RuleRow } from "./streak";
+import { daysOf, isSucceeded, isStopped, type RuleRow } from "./streak";
 import type { Streak } from "./types";
 
 /** How the streakments are ordered. A display choice, so it lives in this
@@ -49,14 +49,14 @@ export function useSort(): SortKey {
 
 type Sortable = RuleRow & { created_at: string };
 
-/** Completed ones always come first, in all three orders. After that:
+/** Succeeded ones always come first, in all three orders. After that:
  *  Shortest puts the run closest to breaking at the top, Longest the
  *  opposite, Newest the latest one made. Ties fall back to the order they
  *  were created in. */
 export function sortStreaks<T extends Sortable = Streak>(streaks: T[], by: SortKey, nowMs: number): T[] {
   const days = (s: T) => daysOf(s, nowMs);
   const created = (s: T) => Date.parse(s.created_at);
-  const done = (s: T) => (isCompleted(s, nowMs) ? 0 : 1);
+  const done = (s: T) => (isSucceeded(s, nowMs) ? 0 : 1);
   return [...streaks].sort((a, b) => {
     const first = done(a) - done(b);
     if (first) return first;

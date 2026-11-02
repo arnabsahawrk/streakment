@@ -20,8 +20,8 @@ const row = (id: string, type: string, goal: number | null, startedDaysAgo: numb
 const set = [
   row("A", "legend", null, 10, 2),
   row("B", "legend", null, 3, 3),
-  row("C", "challenge", 7, 9, 4), // completed (goal 7, running 9 days)
-  row("D", "legend", null, 400, 5), // completed Legend
+  row("C", "challenge", 7, 9, 4), // succeeded (goal 7, running 9 days)
+  row("D", "legend", null, 400, 5), // succeeded Legend
   row("E", "legend", null, null, 6), // paused
   row("F", "legend", null, 10, 1), // ties with A on days, created first
 ];
@@ -32,10 +32,10 @@ test("the three orders are named Shortest, Longest, Newest", () => {
   assert.deepEqual(SORTS.map((s) => s.key), ["short", "long", "new"]);
 });
 
-test("completed cards come first in every order", () => {
+test("succeeded cards come first in every order", () => {
   for (const by of ["short", "long", "new"] as const) {
     const out = sortStreaks(set, by, NOW);
-    assert.deepEqual(ids(out).slice(0, 2).split("").sort(), ["C", "D"], `${by}: completed first`);
+    assert.deepEqual(ids(out).slice(0, 2).split("").sort(), ["C", "D"], `${by}: succeeded first`);
   }
 });
 

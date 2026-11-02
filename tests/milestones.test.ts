@@ -50,7 +50,7 @@ test("legend: the milestone reached, 'has reached' not 'is exactly on'", () => {
   assert.deepEqual(pendingEmail(legend(365), NOW), { kind: "milestone", day: 365, marker: "365" });
 });
 
-test("legend: capped at 365, so a completed Legend stays on the Legend email", () => {
+test("legend: capped at 365, so a succeeded Legend stays on the Legend email", () => {
   assert.deepEqual(pendingEmail(legend(900), NOW), { kind: "milestone", day: 365, marker: "365" });
 });
 

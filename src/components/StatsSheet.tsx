@@ -4,9 +4,10 @@ import { now, useDisplay } from "@/lib/clock";
 import { dayWord, fmtNum } from "@/lib/format";
 import { reducedMotion } from "@/lib/motion";
 import { BLOCKS, BLOCK_HOURS, GRID_DAYS, buildStats, type StatFail, type StatStreak } from "@/lib/stats";
+import { get } from "@/lib/request";
 import { statsCache } from "@/lib/statsCache";
 import { FOIL_PAINT, GOLD, TIERS, getTier } from "@/lib/tiers";
-import { Flag, Flame, X } from "lucide-react";
+import { Flame, Target } from "lucide-react";
 import { animate } from "motion/react";
 import { Fragment, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import InfiniteMark from "./InfiniteMark";
@@ -26,6 +27,7 @@ const cached = (): Data | null =>
 
 const FLAME = "#FF6B35";
 const FLAME_TO = "#FFA060";
+const FAILED = "#F0877F";
 const MUTED = "#4A3F36";
 const PAUSED = "#CFC4B2";
 const ARCHIVED = "#857869";
@@ -102,18 +104,16 @@ export default function StatsSheet({ onClose }: { onClose: () => void }) {
   useEffect(() => {
     if (data) return;
     let off = false;
-    fetch("/api/stats")
-      .then((r) => {
-        if (!r.ok) throw new Error("stats");
-        return r.json() as Promise<Data>;
-      })
-      .then((next) => {
-        if (off) return;
-        statsCache.at = Date.now();
-        statsCache.data = next;
-        setData(next);
-      })
-      .catch(() => !off && setFailed(true));
+    get<Data>("/api/stats").then((r) => {
+      if (off) return;
+      if (!r.ok) {
+        setFailed(true);
+        return;
+      }
+      statsCache.at = Date.now();
+      statsCache.data = r.data;
+      setData(r.data);
+    });
     return () => {
       off = true;
     };
@@ -145,19 +145,19 @@ export default function StatsSheet({ onClose }: { onClose: () => void }) {
     const maxFailed = Math.max(1, ...model.mostFailed.map((b) => b.count));
     const longest = o.longest;
     const longestPaint = longest ? (longest.badge === "Infinite" ? FOIL_PAINT : getTier(longest.days)) : null;
-    // Alive, paused, completed-but-not-yet-archived and archived: together exactly "started".
+    // Alive, paused, succeeded-but-not-yet-archived and archived: together exactly "started".
     const waiting = Math.max(0, o.started - o.alive - o.paused - o.archived);
-    const challenges = o.challengesCompleted + o.challengesFailed;
+    const challenges = o.challengesSucceeded + o.challengesFailed;
 
     const steps = [
       {
         name: "Accept Challenge",
         node: (
           <span className="flex h-9 w-9 items-center justify-center rounded-full" style={{ background: TIERS[1].css }}>
-            <Flag size={16} aria-hidden style={{ color: "#14110E" }} />
+            <Target size={16} aria-hidden style={{ color: "#14110E" }} />
           </span>
         ),
-        lines: [[o.challengesCompleted, "completed"]] as [number, string][],
+        lines: [[o.challengesSucceeded, "succeeded"]] as [number, string][],
         color: TIERS[1].solid,
       },
       {
@@ -195,66 +195,48 @@ export default function StatsSheet({ onClose }: { onClose: () => void }) {
 
     body = (
       <div className="flex flex-col gap-7 pb-1">
-        {/* 1. Two hero cards, values centred. */}
-        <div className="grid grid-cols-2 gap-2.5">
-          <div className={`${CARD} sm-rise flex flex-col items-center justify-center p-4 text-center`} style={hairline(FLAME, FLAME_TO)}>
-            <Glow color={FLAME} className="left-1/2 -top-12 h-32 w-32 -translate-x-1/2" />
-            <span
-              className="relative flex h-7 w-7 items-center justify-center rounded-full"
-              style={{ background: `${FLAME}1F`, border: `1px solid ${FLAME}55` }}
-            >
-              <X size={14} aria-hidden style={{ color: FLAME }} />
-            </span>
-            <p className={`${BIG} relative mt-3`} style={{ backgroundImage: `linear-gradient(135deg, ${FLAME}, ${FLAME_TO})` }}>
-              <CountUp to={o.failed} />
-            </p>
-            <p className={`${LABEL} relative mt-2.5`}>Failed</p>
-            <p className="relative mt-1 text-[11px] text-paper-dim/70">all time</p>
-          </div>
-
-          <div
-            className={`${CARD} sm-rise flex flex-col items-center p-4 text-center`}
-            style={{ ...hairline(GOLD, "#FF8A3D"), ...delay(1) }}
+        {/* 1. One card: how many streakments, where they stand, how often I failed,
+               and how often I succeeded. */}
+        <div className={`${CARD} sm-rise flex flex-col items-center p-5 text-center`} style={hairline(GOLD, "#FF8A3D")}>
+          <Glow color={GOLD} className="left-1/2 -top-12 h-32 w-32 -translate-x-1/2" />
+          <span
+            className="relative flex h-7 w-7 items-center justify-center rounded-full"
+            style={{ background: `${GOLD}1F`, border: `1px solid ${GOLD}55` }}
           >
-            <Glow color={GOLD} className="left-1/2 -top-12 h-32 w-32 -translate-x-1/2" />
-            <span
-              className="relative flex h-7 w-7 items-center justify-center rounded-full"
-              style={{ background: `${GOLD}1F`, border: `1px solid ${GOLD}55` }}
-            >
-              <Flame size={14} aria-hidden style={{ color: GOLD }} />
-            </span>
-            <p className={`${BIG} relative mt-3`} style={{ backgroundImage: `linear-gradient(135deg, ${GOLD}, #FF8A3D)` }}>
-              <CountUp to={o.started} />
-            </p>
-            <p className={`${LABEL} relative mt-2.5`}>Streakments</p>
-            {o.started > 0 && (
-              <div className="relative mt-2.5 flex h-1.5 w-full gap-0.5 overflow-hidden rounded-full">
-                {o.alive > 0 && <span className="rounded-full" style={{ flex: o.alive, background: FLAME }} />}
-                {o.paused > 0 && <span className="rounded-full" style={{ flex: o.paused, background: PAUSED }} />}
-                {waiting > 0 && <span className="rounded-full" style={{ flex: waiting, background: GOLD }} />}
-                {o.archived > 0 && <span className="rounded-full" style={{ flex: o.archived, background: ARCHIVED }} />}
-              </div>
-            )}
-            <div className="relative mt-2.5 flex w-full justify-between gap-1">
-              {(
-                [
-                  ["alive", o.alive, FLAME],
-                  ["paused", o.paused, PAUSED],
-                  ["archived", o.archived, ARCHIVED],
-                ] as const
-              ).map(([label, n, color]) => (
-                <div key={label}>
-                  <p className="font-mono text-sm font-semibold leading-none tabular-nums" style={{ color }}>
-                    {n}
-                  </p>
-                  <p className="mt-1 text-[9px] uppercase tracking-wide text-paper-dim">{label}</p>
-                </div>
-              ))}
+            <Flame size={14} aria-hidden style={{ color: GOLD }} />
+          </span>
+          <p className={`${BIG} relative mt-3`} style={{ backgroundImage: `linear-gradient(135deg, ${GOLD}, #FF8A3D)` }}>
+            <CountUp to={o.started} />
+          </p>
+          <p className={`${LABEL} relative mt-2.5`}>Streakments</p>
+          {o.started > 0 && (
+            <div className="relative mt-3 flex h-1.5 w-full gap-0.5 overflow-hidden rounded-full">
+              {o.alive > 0 && <span className="rounded-full" style={{ flex: o.alive, background: FLAME }} />}
+              {o.paused > 0 && <span className="rounded-full" style={{ flex: o.paused, background: PAUSED }} />}
+              {waiting > 0 && <span className="rounded-full" style={{ flex: waiting, background: GOLD }} />}
+              {o.archived > 0 && <span className="rounded-full" style={{ flex: o.archived, background: ARCHIVED }} />}
             </div>
-            <p className="relative mt-3 border-t border-ember-line pt-2 text-[11px]" style={{ color: GOLD }}>
-              <span className="font-mono font-semibold tabular-nums">{o.completed}</span> completed in total
-            </p>
+          )}
+          <div className="relative mt-3 grid w-full grid-cols-4 gap-1">
+            {(
+              [
+                ["alive", o.alive, FLAME],
+                ["paused", o.paused, PAUSED],
+                ["failed", o.failed, FAILED],
+                ["archived", o.archived, ARCHIVED],
+              ] as const
+            ).map(([label, n, color]) => (
+              <div key={label}>
+                <p className="font-mono text-base font-semibold leading-none tabular-nums" style={{ color }}>
+                  {n}
+                </p>
+                <p className="mt-1.5 text-[9px] uppercase tracking-wide text-paper-dim">{label}</p>
+              </div>
+            ))}
           </div>
+          <p className="relative mt-4 w-full border-t border-ember-line pt-3 text-xs" style={{ color: GOLD }}>
+            <span className="font-mono font-semibold tabular-nums">{o.succeeded}</span> succeeded all time
+          </p>
         </div>
 
         {/* 2. The path. */}
@@ -327,13 +309,13 @@ export default function StatsSheet({ onClose }: { onClose: () => void }) {
           </div>
         )}
 
-        {/* 4. Challenges: completed or failed. */}
+        {/* 4. Challenges: succeeded or failed. */}
         {challenges > 0 && (
           <Section i={4} title="Challenges">
             <div className={`${CARD} p-4`} style={flat}>
               <div className="flex h-2 gap-0.5 overflow-hidden rounded-full">
-                {o.challengesCompleted > 0 && (
-                  <span className="rounded-full" style={{ flex: o.challengesCompleted, background: GOLD }} />
+                {o.challengesSucceeded > 0 && (
+                  <span className="rounded-full" style={{ flex: o.challengesSucceeded, background: GOLD }} />
                 )}
                 {o.challengesFailed > 0 && (
                   <span className="rounded-full" style={{ flex: o.challengesFailed, background: MUTED }} />
@@ -341,7 +323,7 @@ export default function StatsSheet({ onClose }: { onClose: () => void }) {
               </div>
               <p className="mt-3 flex justify-between text-xs">
                 <span style={{ color: GOLD }}>
-                  <span className="font-mono font-semibold tabular-nums">{o.challengesCompleted}</span> completed
+                  <span className="font-mono font-semibold tabular-nums">{o.challengesSucceeded}</span> succeeded
                 </span>
                 <span className="text-paper-dim">
                   <span className="font-mono font-semibold tabular-nums">{o.challengesFailed}</span> failed

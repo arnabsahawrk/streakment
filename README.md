@@ -14,30 +14,40 @@ not indexed by search engines.
 
 1. **Accept Challenge.** Small and fixed: 1 to 365 days. It counts to its goal
    and stops. *Failed* is do or die: it ends, a closing note is required, and
-   it goes to the archive. No restart.
+   it goes to the archive. No restart. It can only fail once, so it has no
+   failed count and no journey.
 2. **Become Legend.** Exactly 365 days, through ten milestones: Begin (1),
    Commit (3), Control (7), Discipline (15), Consistent (21), Thrive (30),
    Strong (60), Dedicated (90), Master (180), Legend (365). It counts to 365
    and stops. *Failed* sends it back to the beginning, **paused until I tap
-   Begin**. A Failed under one day isn't counted. A Legend can still be
-   archived early, with a closing note.
-3. **Infinite Streakment.** Made only by **Archive and Infinite** on a
-   completed Legend, and it keeps counting from the real day (convert on day
-   369 and it starts at 369). No milestones, no emails, no Failed. It can only
-   be **stopped**, once, and then it is frozen for good.
+   Begin**, and each fail is counted and kept in its journey. A Failed under
+   one day isn't counted. A Legend can still be archived early, with a
+   closing note.
+3. **Infinite Streakment.** Made only by **Archive and Infinite** on a Legend
+   that has succeeded, and it keeps counting from the real day (convert on
+   day 369 and it starts at 369). It keeps the why it began with. No
+   milestones, no emails, no Failed. It can only be **stopped**, once, and then
+   it is frozen for good.
 
-A completed Challenge or Legend stops counting and offers **Finish and
-Archive**. The colours follow the risk of breaking: hot crimson on day 1,
-cooling through orange, amber, lime, green, teal and blue to violet, and a
-gold foil for Legend. Everything else the app shows (days, completed, best,
-stats) is worked out from the start dates, so there are no counters to drift
-and nothing has to run at midnight.
+An Accept Challenge that reaches its goal, or a Legend that reaches day 365,
+has **succeeded**: it stops counting and offers **Finish and Archive** (a Legend
+also offers **Archive and Infinite**). The colours follow the risk of
+breaking: hot crimson on day 1, cooling through orange, amber, lime, green,
+teal and blue to violet, and a gold foil for Legend. Everything else the app
+shows (days, succeeded, best, stats) is worked out from the start dates, so
+there are no counters to drift and nothing has to run at midnight.
+
+The **Archive** lists everything that has ended: archived Challenges and
+Legends, and Infinite streakments that were stopped. Each card opens with one
+highlight (Succeeded or Failed; the milestone a Legend reached, or Infinite;
+Stopped). A dropdown filters by type, a second one sorts (the choices change
+with the filter), chips narrow by outcome, and a box searches.
 
 ## Emails
 
 Three kinds, all to one address (`NOTIFY_EMAIL` in `src/lib/config.ts`), sent
 through Brevo, each with a plain-text copy: when a streakment **starts**, at
-each Legend **milestone**, and when a Challenge is **complete**. Never for
+each Legend **milestone**, and when a Challenge has **succeeded**. Never for
 Infinite, Failed or the archive. A global switch and a per-streakment mute are
 in the app. The daily job (`/api/cron/daily`, 03:00 UTC in `vercel.json`)
 sends what is due, and a ledger table makes sure the same email can never go

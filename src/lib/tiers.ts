@@ -31,7 +31,8 @@ export interface Tier extends Paint {
 
 export const GOLD = "#FFC233";
 
-function gradient(from: string, solid: string, to: string): Paint {
+/** A two-colour gradient and its glow, for anything that wears a milestone-style colour. */
+export function makePaint(from: string, solid: string, to: string): Paint {
   return {
     solid,
     from,
@@ -66,7 +67,7 @@ export const FOIL_PAINT: Paint = {
 
 /** Day Zero and paused: neutral grey. */
 export const NEUTRAL_PAINT: Paint = {
-  ...gradient("#6F6A5F", "#8A8578", "#A39D8F"),
+  ...makePaint("#6F6A5F", "#8A8578", "#A39D8F"),
 };
 export const NEUTRAL = NEUTRAL_PAINT.solid;
 
@@ -77,7 +78,7 @@ export const ZERO_STATE: Tier = { name: "Day Zero", min: 0, color: NEUTRAL_PAINT
  *  (crimson), then it cools as the habit settles: red, orange, amber, lime,
  *  green, teal, blue, violet. Legend is the foil. */
 function tier(name: string, min: number, from: string, solid: string, to: string): Tier {
-  return { name, min, color: solid, ...gradient(from, solid, to) };
+  return { name, min, color: solid, ...makePaint(from, solid, to) };
 }
 
 export const TIERS: Tier[] = [

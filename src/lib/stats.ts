@@ -92,8 +92,8 @@ export interface Overview {
   paused: number;
   archived: number;
   /** Challenges and Legends that reached their goal / 365, archived or not. */
-  completed: number;
-  challengesCompleted: number;
+  succeeded: number;
+  challengesSucceeded: number;
   challengesFailed: number;
   legendsReached: number;
   infiniteRunning: number;
@@ -118,8 +118,8 @@ export function overview(streaks: StatStreak[], nowMs: number): Overview {
     alive,
     paused,
     archived: own.length - live.length,
-    completed: done.length,
-    challengesCompleted: challenges.filter((s) => reachedCap(s, nowMs)).length,
+    succeeded: done.length,
+    challengesSucceeded: challenges.filter((s) => reachedCap(s, nowMs)).length,
     // A challenge fails by being archived before its goal.
     challengesFailed: challenges.filter((s) => s.archived && !reachedCap(s, nowMs)).length,
     legendsReached: done.filter((s) => kindOf(s) === "legend").length,
@@ -138,7 +138,7 @@ export function tierShelf(runs: Run[]): number[] {
 /** The streakments that have failed most, most first. */
 export function mostFailed(streaks: StatStreak[], limit = 5): { name: string; count: number }[] {
   return streaks
-    .filter((s) => s.fail_count > 0)
+    .filter((s) => kindOf(s) === "legend" && s.fail_count > 0)
     .sort((a, b) => b.fail_count - a.fail_count)
     .slice(0, limit)
     .map((s) => ({ name: s.name, count: s.fail_count }));

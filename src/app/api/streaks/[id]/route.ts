@@ -2,13 +2,13 @@ import { NextResponse } from "next/server";
 import sql from "@/lib/db";
 import { isUnlocked } from "@/lib/session";
 import { LIMITS, clamp } from "@/lib/limits";
-import { completedSql } from "@/lib/sqlRules";
+import { succeededSql } from "@/lib/sqlRules";
 import { failure, isId, locked, refusal, serverError } from "@/lib/api";
 
 /** Two things can change here:
  *   - the email mute (any running or paused Challenge or Legend);
  *   - the ONE rename: name and why together, once. After that the pencil is
- *     gone for good. It is also refused once completed, once archived, and
+ *     gone for good. It is also refused once succeeded, once archived, and
  *     always on an Infinite streakment.
  *  The rename is a single guarded UPDATE (`renamed = false`), so two taps or
  *  two tabs can never both win. */
@@ -51,7 +51,7 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
       update streaks set name = ${name}, why_note = ${why}, renamed = true
       where id = ${id}
         and renamed = false and archived = false and type <> 'infinite'
-        and not ${completedSql()}
+        and not ${succeededSql()}
       returning *
     `;
     if (row) return NextResponse.json(row);

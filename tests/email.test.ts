@@ -26,7 +26,7 @@ test("subject lines", () => {
   assert.equal(buildStreakEmail("created", challenge(), 0, ZONE).subject, "No mindless scrolling · challenge started");
   assert.equal(buildStreakEmail("milestone", base(), 7, ZONE).subject, "No mindless scrolling · Control · day 7");
   assert.equal(buildStreakEmail("milestone", base(), 365, ZONE).subject, "No mindless scrolling · Legend · day 365");
-  assert.equal(buildStreakEmail("challenge_complete", challenge(), 21, ZONE).subject, "No mindless scrolling · challenge complete");
+  assert.equal(buildStreakEmail("challenge_complete", challenge(), 21, ZONE).subject, "No mindless scrolling · challenge succeeded");
 });
 
 test("every detail is two full-width rows: the label, then its value under it", () => {
@@ -105,10 +105,10 @@ test("dates carry seconds and the zone, and are worked out from the start", () =
 test("details by kind", () => {
   const labels = (m: { html: string }) => tags(m.html, "label");
   assert.deepEqual(labels(buildStreakEmail("created", base(), 0, ZONE)), ["Why", "Type", "Level", "Started", "Failed", "Next"]);
-  assert.deepEqual(labels(buildStreakEmail("created", challenge(), 0, ZONE)), ["Why", "Type", "Goal", "Started", "Failed", "Ends"]);
+  assert.deepEqual(labels(buildStreakEmail("created", challenge(), 0, ZONE)), ["Why", "Type", "Goal", "Started", "Ends"]);
   assert.deepEqual(labels(buildStreakEmail("milestone", base({ max_streak: 12 }), 7, ZONE)), ["Why", "Type", "Level", "Started", "Reached", "Best", "Failed", "Next"]);
   assert.deepEqual(labels(buildStreakEmail("milestone", base(), 365, ZONE)), ["Why", "Type", "Level", "Started", "Reached", "Best", "Failed", "Status"]);
-  assert.deepEqual(labels(buildStreakEmail("challenge_complete", challenge(), 21, ZONE)), ["Why", "Type", "Goal", "Started", "Completed", "Failed", "Status"]);
+  assert.deepEqual(labels(buildStreakEmail("challenge_complete", challenge(), 21, ZONE)), ["Why", "Type", "Goal", "Started", "Succeeded", "Status"]);
   const level = tags(buildStreakEmail("milestone", base(), 7, ZONE).html, "value")[2];
   assert.equal(level, "Control · 3 of 10");
   assert.equal(tags(buildStreakEmail("created", base(), 0, ZONE).html, "value")[2], "Day Zero · 0 of 10");

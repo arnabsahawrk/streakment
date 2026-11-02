@@ -1,7 +1,7 @@
 import {
   capOf,
   daysOf,
-  isCompleted,
+  isSucceeded,
   isStopped,
   kindOf,
   reachedCap,
@@ -38,7 +38,7 @@ export interface StreakView {
   kind: Kind;
   isPaused: boolean;
   /** Reached its goal / 365 and not archived yet. */
-  isCompleted: boolean;
+  isSucceeded: boolean;
   /** An Infinite that was stopped for good. */
   isStopped: boolean;
   isArchived: boolean;
@@ -60,12 +60,12 @@ export interface StreakView {
   paint: Paint;
   /** The solid colour of `paint`. */
   color: string;
-  /** The one short line under the count (empty once completed: the badge says it). */
+  /** The one short line under the count (empty once succeeded: the badge says it). */
   line: string;
   caption: string;
   /** "Best: 12 days · 3 days to Control" on a Legend. Empty otherwise. */
   detail: string;
-  /** "Completed", "Legend" or "Stopped"; null otherwise. */
+  /** "Succeeded", "Legend" or "Stopped"; null otherwise. */
   badge: string | null;
   /** A Legend's best run (never more than 365). */
   best: number | null;
@@ -75,12 +75,15 @@ export interface StreakView {
   canRename: boolean;
   canFail: boolean;
   canBegin: boolean;
-  /** Completed: Finish and Archive. */
+  /** Succeeded: Finish and Archive. */
   canFinish: boolean;
-  /** Completed Legend: Archive and Infinite. */
+  /** Succeeded Legend: Archive and Infinite. */
   canArchiveInfinite: boolean;
-  /** Legend, not completed: the small flag. */
+  /** Legend, not succeeded: the small flag. */
   canArchiveEarly: boolean;
+  /** Become Legend only: a Challenge fails once and is archived, so it has no
+   *  history of fails to show. */
+  canJourney: boolean;
   canStop: boolean;
   /** The mute-emails bell. */
   canMute: boolean;
@@ -93,6 +96,7 @@ const NO_ACTIONS = {
   canFinish: false,
   canArchiveInfinite: false,
   canArchiveEarly: false,
+  canJourney: false,
   canStop: false,
   canMute: false,
 };
@@ -111,13 +115,13 @@ export function viewOf(
   const archived = !!s.archived;
   const stopped = isStopped(s);
   const days = daysOf(s, asOf);
-  const completed = isCompleted(s, asOf);
+  const succeeded = isSucceeded(s, asOf);
   const paused = kind === "legend" && !archived && s.start_date == null;
   const best = Math.max(s.max_streak ?? 0, days);
   const common = {
     kind,
     isPaused: paused,
-    isCompleted: completed,
+    isSucceeded: succeeded,
     isStopped: stopped,
     isArchived: archived,
     cap,
@@ -148,7 +152,7 @@ export function viewOf(
     };
   }
 
-  const canRename = !archived && !s.renamed && !completed;
+  const canRename = !archived && !s.renamed && !succeeded;
   const canMute = !archived;
 
   // ---- A Legend that failed: waiting for Begin.
@@ -174,6 +178,7 @@ export function viewOf(
       canRename,
       canBegin: true,
       canArchiveEarly: true,
+      canJourney: true,
       canMute,
     };
   }
@@ -192,20 +197,20 @@ export function viewOf(
       tier,
       upNext: null,
       daysToNext: null,
-      daysToGo: completed ? 0 : toGo,
+      daysToGo: succeeded ? 0 : toGo,
       paint: tier,
       color: tier.solid,
-      // Said once: the badge carries "Completed", so the line goes quiet.
-      line: completed ? "" : `${fmtNum(toGo)} ${dayWord(toGo)} to go`,
+      // Said once: the badge carries "Succeeded", so the line goes quiet.
+      line: succeeded ? "" : `${fmtNum(toGo)} ${dayWord(toGo)} to go`,
       caption: `OF ${fmtNum(goal)} ${dayWord(goal).toUpperCase()}`,
       detail: "",
-      badge: completed ? "Completed" : null,
+      badge: succeeded ? "Succeeded" : null,
       best: null,
       shimmer: tier.foil && !archived,
       ...NO_ACTIONS,
       canRename,
-      canFail: !archived && !completed,
-      canFinish: completed,
+      canFail: !archived && !succeeded,
+      canFinish: succeeded,
       canMute,
     };
   }
@@ -231,26 +236,27 @@ export function viewOf(
     daysToGo: null,
     paint: tier,
     color: tier.solid,
-    // Said once: a completed Legend's badge says "Legend", so the line and
+    // Said once: a succeeded Legend's badge says "Legend", so the line and
     // the "Best" (it is the 365 already shown) go quiet.
-    line: completed ? "" : tier.name,
+    line: succeeded ? "" : tier.name,
     caption: dayWord(days).toUpperCase(),
-    detail: completed ? "" : detail,
-    badge: completed ? "Legend" : null,
+    detail: succeeded ? "" : detail,
+    badge: succeeded ? "Legend" : null,
     best,
     shimmer: tier.foil && !archived,
     ...NO_ACTIONS,
     canRename,
-    canFail: !archived && !completed,
-    canFinish: completed,
-    canArchiveInfinite: completed,
-    canArchiveEarly: !archived && !completed,
+    canFail: !archived && !succeeded,
+    canFinish: succeeded,
+    canArchiveInfinite: succeeded,
+    canArchiveEarly: !archived && !succeeded,
+    canJourney: true,
     canMute,
   };
 }
 
 export interface Result {
-  tone: "completed" | "failed" | "archived";
+  tone: "succeeded" | "failed" | "archived";
   text: string;
 }
 
@@ -259,13 +265,14 @@ export interface Result {
 export function resultOf(s: ViewRow): Result {
   const kind = kindOf(s);
   const days = daysOf(s);
+  if (kind === "infinite") return { tone: "archived", text: `Stopped at ${fmtNum(days)} ${dayWord(days)}` };
   if (kind === "challenge") {
     const goal = s.goal_days as number;
     return reachedCap(s)
-      ? { tone: "completed", text: `Completed: ${fmtNum(goal)} of ${fmtNum(goal)} ${dayWord(goal)}` }
+      ? { tone: "succeeded", text: `Succeeded: ${fmtNum(goal)} of ${fmtNum(goal)} ${dayWord(goal)}` }
       : { tone: "failed", text: `Failed: ${fmtNum(days)} of ${fmtNum(goal)} ${dayWord(goal)}` };
   }
-  if (reachedCap(s)) return { tone: "completed", text: "Completed: 365 of 365 days" };
+  if (reachedCap(s)) return { tone: "succeeded", text: "Succeeded: 365 of 365 days" };
   if (!s.start_date) return { tone: "archived", text: "Archived while paused" };
   return { tone: "archived", text: `Archived at ${fmtNum(days)} ${dayWord(days)}` };
 }

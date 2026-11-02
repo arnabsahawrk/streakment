@@ -29,7 +29,7 @@ export interface BuiltEmail {
 }
 
 /**
- * The three streakment emails: created, milestone, challenge complete.
+ * The three streakment emails: created, milestone, challenge succeeded.
  *
  * Built from nested tables with inline styles (no <style> block, no media
  * queries), so it looks the same in Gmail, Apple Mail and Outlook, on a phone
@@ -125,7 +125,7 @@ export function buildStreakEmail(kind: EmailKind, s: EmailStreak, day: number, z
     kind === "created"
       ? `${s.name} · ${isChallenge ? "challenge started" : "started"}`
       : kind === "challenge_complete"
-        ? `${s.name} · challenge complete`
+        ? `${s.name} · challenge succeeded`
         : `${s.name} · ${tier.name} · day ${day}`;
 
   const tag =
@@ -134,7 +134,7 @@ export function buildStreakEmail(kind: EmailKind, s: EmailStreak, day: number, z
         ? `CHALLENGE · ${goal} ${dayWord(goal).toUpperCase()}`
         : "DAY ZERO"
       : kind === "challenge_complete"
-        ? "CHALLENGE COMPLETE"
+        ? "CHALLENGE SUCCEEDED"
         : `${tier.name.toUpperCase()} · DAY ${day}`;
 
   const caption = isChallenge ? `OF ${fmtNum(goal)} ${dayWord(goal).toUpperCase()}` : dayWord(shownDay).toUpperCase();
@@ -160,12 +160,12 @@ export function buildStreakEmail(kind: EmailKind, s: EmailStreak, day: number, z
   }
   add("Started", esc(when(startMs)), when(startMs));
   if (kind === "milestone") add("Reached", esc(when(startMs + day * DAY_MS)), when(startMs + day * DAY_MS));
-  if (kind === "challenge_complete") add("Completed", esc(when(startMs + goal * DAY_MS)), when(startMs + goal * DAY_MS));
+  if (kind === "challenge_complete") add("Succeeded", esc(when(startMs + goal * DAY_MS)), when(startMs + goal * DAY_MS));
   if (!isChallenge && best > 0) add("Best", `${fmtNum(best)} ${dayWord(best)}`);
-  add("Failed", String(failed));
+  if (!isChallenge) add("Failed", String(failed));
 
   if (kind === "challenge_complete") {
-    add("Status", "Completed");
+    add("Status", "Succeeded");
   } else if (isChallenge) {
     add("Ends", esc(when(startMs + goal * DAY_MS)), when(startMs + goal * DAY_MS));
   } else {
@@ -174,7 +174,7 @@ export function buildStreakEmail(kind: EmailKind, s: EmailStreak, day: number, z
       const at = when(startMs + next.min * DAY_MS);
       add("Next", `${esc(next.name)} · day ${next.min}<br><span style="color:${DIM}">${esc(at)}</span>`, `${next.name} · day ${next.min}\n${at}`);
     } else {
-      add("Status", "Completed");
+      add("Status", "Succeeded");
     }
   }
 

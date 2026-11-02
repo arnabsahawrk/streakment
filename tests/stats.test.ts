@@ -37,10 +37,10 @@ function s(partial: Partial<StatStreak> & Pick<StatStreak, "type">): StatStreak 
 }
 
 // A scenario with every layer and every ending.
-const c1 = s({ type: "challenge", name: "c1 completed, not archived", goal_days: 7, start_date: iso(ago(10)) });
+const c1 = s({ type: "challenge", name: "c1 succeeded, not archived", goal_days: 7, start_date: iso(ago(10)) });
 const c2 = s({ type: "challenge", name: "c2 failed", goal_days: 21, start_date: iso(ago(50)), archived: true, archived_at: iso(ago(50) + 8 * DAY_MS + 3 * 3_600_000), max_streak: 8, fail_count: 1 });
-const c3 = s({ type: "challenge", name: "c3 completed and archived", goal_days: 3, start_date: iso(ago(40)), archived: true, archived_at: iso(ago(40) + 5 * DAY_MS), max_streak: 3 });
-const l1 = s({ type: "legend", name: "l1 completed, not archived", start_date: iso(ago(400)) });
+const c3 = s({ type: "challenge", name: "c3 succeeded and archived", goal_days: 3, start_date: iso(ago(40)), archived: true, archived_at: iso(ago(40) + 5 * DAY_MS), max_streak: 3 });
+const l1 = s({ type: "legend", name: "l1 succeeded, not archived", start_date: iso(ago(400)) });
 const l2 = s({ type: "legend", name: "l2 running, failed twice", start_date: iso(ago(100)), fail_count: 2, max_streak: 40 });
 const l3 = s({ type: "legend", name: "l3 went infinite", start_date: iso(ago(380)), archived: true, archived_at: iso(ago(380) + 369 * DAY_MS), max_streak: 365 });
 const l4 = s({ type: "legend", name: "l4 paused", start_date: null, fail_count: 1, max_streak: 12 });
@@ -62,9 +62,9 @@ test("overview counts every layer and ending", () => {
   assert.equal(o.started, 7, "started does not count Infinite rows");
   assert.equal(o.archived, 3);
   assert.equal(o.paused, 1);
-  assert.equal(o.alive, 1, "running and not completed: only l2");
-  assert.equal(o.completed, 4, "c1, c3, l1, l3 reached their goal / 365 (archived or not)");
-  assert.equal(o.challengesCompleted, 2);
+  assert.equal(o.alive, 1, "running and not succeeded: only l2");
+  assert.equal(o.succeeded, 4, "c1, c3, l1, l3 reached their goal / 365 (archived or not)");
+  assert.equal(o.challengesSucceeded, 2);
   assert.equal(o.challengesFailed, 1);
   assert.equal(o.legendsReached, 2);
   assert.equal(o.infiniteRunning, 1);
@@ -111,10 +111,10 @@ test("milestones reached: legend runs only, per milestone", () => {
   assert.deepEqual(shelf, [6, 6, 5, 4, 4, 4, 3, 3, 2, 2]);
 });
 
-test("a challenge that is still running is neither completed nor failed", () => {
+test("a challenge that is still running is neither succeeded nor failed", () => {
   const running = s({ type: "challenge", goal_days: 30, start_date: iso(ago(4)) });
   const o = overview([running], NOW);
-  assert.equal(o.challengesCompleted, 0);
+  assert.equal(o.challengesSucceeded, 0);
   assert.equal(o.challengesFailed, 0);
   assert.equal(o.alive, 1);
 });
@@ -123,7 +123,9 @@ test("failed most: ranked, top five", () => {
   const stats = buildStats(streaks, fails, NOW, "UTC");
   assert.equal(stats.mostFailed[0].name, l2.name);
   assert.equal(stats.mostFailed[0].count, 2);
-  assert.deepEqual(stats.mostFailed.map((m) => m.count), [2, 1, 1]);
+  // Only a Become Legend can fail again and again; a failed Challenge just ends.
+  assert.deepEqual(stats.mostFailed.map((m) => m.name), [l2.name, l4.name]);
+  assert.deepEqual(stats.mostFailed.map((m) => m.count), [2, 1]);
   const many = Array.from({ length: 8 }, (_, i) => s({ type: "legend", fail_count: i + 1 }));
   assert.equal(buildStats(many, [], NOW, "UTC").mostFailed.length, 5);
 });

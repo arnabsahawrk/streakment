@@ -2,15 +2,15 @@ import { NextResponse } from "next/server";
 import sql from "@/lib/db";
 import { isUnlocked } from "@/lib/session";
 import { LIMITS, clamp } from "@/lib/limits";
-import { completedSql, elapsedDaysSql } from "@/lib/sqlRules";
+import { succeededSql, elapsedDaysSql } from "@/lib/sqlRules";
 import { failure, isId, locked, refusal, serverError } from "@/lib/api";
 
 /** Archive, with the closing note (required).
  *
- *  - Finish and Archive: a completed Challenge or Legend.
- *  - Archive early: a Legend that has not completed (the small flag). A
- *    Challenge can't: its only exits are completing and failing.
- *  - `infinite: true` (Archive and Infinite): a COMPLETED Legend only. One
+ *  - Finish and Archive: a succeeded Challenge or Legend.
+ *  - Archive early: a Legend that has not succeeded (the small flag). A
+ *    Challenge can't: its only exits are succeeding and failing.
+ *  - `infinite: true` (Archive and Infinite): a SUCCEEDED Legend only. One
  *    statement archives it and makes the Infinite row, which copies the
  *    Legend's start_date, so an Infinite made on the 369th day starts at 369.
  *
@@ -35,7 +35,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
             archived_at = now(),
             archive_reason = ${reason},
             max_streak = greatest(max_streak, 365)
-          where id = ${id} and type = 'legend' and archived = false and ${completedSql()}
+          where id = ${id} and type = 'legend' and archived = false and ${succeededSql()}
           returning *
         ), made as (
           insert into streaks (name, why_note, type, start_date, email_enabled, infinite_from)
@@ -57,7 +57,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
                  else least(${elapsedDaysSql()}, case when type = 'challenge' then goal_days else 365 end)
             end)
         where id = ${id} and archived = false and type in ('challenge', 'legend')
-          and (type = 'legend' or ${completedSql()})
+          and (type = 'legend' or ${succeededSql()})
         returning *
       `;
       if (row) return NextResponse.json({ archived: row, infinite: null });

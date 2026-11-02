@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readdirSync, readFileSync, statSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 
 const ROOT = join(__dirname, "..");
@@ -52,4 +52,23 @@ test("schema.sql is the whole schema, idempotent, and uses the new names", () =>
   assert.ok(creates.length > 8);
   for (const c of creates) assert.ok(/if not exists/i.test(c), `not idempotent: ${c.slice(0, 60)}`);
   assert.equal(/alter\s+table/i.test(sql), false, "a fresh database needs no ALTER");
+});
+
+test("Succeeded is the word: 'completed' is gone from everything the owner can see", () => {
+  // (the stored email kind "challenge_complete" is a database key, not wording)
+  for (const p of scanned) {
+    const hit = text(p).match(/\b[Cc]omplet(e|ed|es|ing|ion)\b/);
+    assert.equal(hit, null, `${p} still says "${hit?.[0]}"`);
+  }
+});
+
+test("the three-layer path line lives only in the Stats screen", () => {
+  assert.equal(existsSync(join(ROOT, "src/components/PathStrip.tsx")), false);
+  for (const f of ["Sidebar", "Dashboard", "AddStreakDialog", "StreakCard", "InfiniteCard", "ArchiveSheet", "Dialogs"]) {
+    const src = text(join(ROOT, `src/components/${f}.tsx`));
+    assert.equal(/PathStrip|Infinite Streakment/.test(src), false, `${f} shows the path line`);
+  }
+  assert.ok(text(join(ROOT, "src/components/StatsSheet.tsx")).includes("Infinite Streakment"));
+  const sidebar = text(join(ROOT, "src/components/Sidebar.tsx"));
+  assert.ok(sidebar.includes("w-72 max-w-[85vw]"), "the sidebar keeps its standard width");
 });

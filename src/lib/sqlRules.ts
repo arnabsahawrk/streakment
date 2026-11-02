@@ -10,7 +10,7 @@ export const elapsedDaysSql = () =>
   sql`floor(extract(epoch from (now() - start_date)) / 86400)::int`;
 
 /** Reached its goal (challenge) or 365 days (legend). Infinite never is. */
-export const completedSql = () =>
+export const succeededSql = () =>
   sql`(start_date is not null and (
     (type = 'challenge' and start_date + goal_days * interval '24 hours' <= now()) or
     (type = 'legend' and start_date + interval '8760 hours' <= now())

@@ -2,6 +2,7 @@
 
 import { now } from "@/lib/clock";
 import { viewOf } from "@/lib/progress";
+import { get } from "@/lib/request";
 import type { Streak } from "@/lib/types";
 import { useEffect, useState } from "react";
 import Loading from "./Loading";
@@ -17,10 +18,11 @@ export default function RoadmapSheet({ streakId, onClose }: { streakId: string; 
 
   useEffect(() => {
     let off = false;
-    fetch(`/api/streaks/${streakId}/detail`)
-      .then((r) => (r.ok ? r.json() : Promise.reject()))
-      .then((d) => !off && setStreak(d.streak))
-      .catch(() => !off && setFailed(true));
+    get<{ streak: Streak }>(`/api/streaks/${streakId}/detail`).then((r) => {
+      if (off) return;
+      if (r.ok) setStreak(r.data.streak);
+      else setFailed(true);
+    });
     return () => {
       off = true;
     };

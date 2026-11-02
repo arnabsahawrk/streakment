@@ -59,8 +59,8 @@ const MILESTONE: Quote[] = [
   { text: "Slow and steady wins the race.", by: "Aesop" },
 ];
 
-/** When a challenge is completed: conquering yourself. */
-const CHALLENGE_COMPLETE: Quote[] = [
+/** When a challenge is succeeded: conquering yourself. */
+const CHALLENGE_SUCCEEDED: Quote[] = [
   { text: "Though one conquer a thousand times a thousand men in battle, he who conquers himself is the greatest of conquerors.", by: "Buddha, Dhammapada 103" },
   { text: "He who conquers others is strong; he who conquers himself is mighty.", by: "Lao Tzu, Tao Te Ching 33" },
   { text: "Let a man lift himself by his own self, and not lower himself; for the self alone is the friend of the self.", by: "Krishna, Bhagavad Gita 6.5" },
@@ -90,7 +90,7 @@ export type QuoteKind = EmailKind | "legend";
 export const POOLS: Record<QuoteKind, Quote[]> = {
   created: CREATED,
   milestone: MILESTONE,
-  challenge_complete: CHALLENGE_COMPLETE,
+  challenge_complete: CHALLENGE_SUCCEEDED,
   legend: LEGEND,
 };
 

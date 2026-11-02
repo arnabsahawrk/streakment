@@ -3,7 +3,7 @@
 import { noteServerDate, now, useMinute, useZone } from "@/lib/clock";
 import { sortInfinite, sortStreaks, useSort } from "@/lib/sort";
 import { dropStatsCache } from "@/lib/statsCache";
-import { isCompleted, isStopped, kindOf } from "@/lib/streak";
+import { isSucceeded, isStopped, kindOf } from "@/lib/streak";
 import { clearTabUnlocked, isTabUnlocked } from "@/lib/tabLock";
 import type { ArchiveResult, Streak, UserSettings } from "@/lib/types";
 import { ChartColumn, Menu, Unlock } from "lucide-react";
@@ -14,7 +14,6 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import InfiniteMark from "./InfiniteMark";
 import { ClockPanel } from "./LiveClock";
 import Loading from "./Loading";
-import PathStrip from "./PathStrip";
 import { loadDialogs, loadJourney, loadRoadmap } from "./lazy";
 import StreakCard from "./StreakCard";
 
@@ -187,14 +186,14 @@ export default function Dashboard({ settings: initialSettings }: { settings: Use
   const showInfinite = view === "infinite" && infinites.length > 0;
 
   const paused = mine.filter((s) => !s.start_date).length;
-  const completed = mine.filter((s) => isCompleted(s, nowMs)).length;
-  const alive = mine.length - paused - completed;
+  const succeeded = mine.filter((s) => isSucceeded(s, nowMs)).length;
+  const alive = mine.length - paused - succeeded;
   const stopped = infinites.filter((s) => isStopped(s)).length;
   const counting = infinites.length - stopped;
 
   const summary = showInfinite
     ? `${counting} counting · ${stopped} stopped`
-    : [`${alive} alive`, paused > 0 && `${paused} paused`, completed > 0 && `${completed} completed`]
+    : [`${alive} alive`, paused > 0 && `${paused} paused`, succeeded > 0 && `${succeeded} succeeded`]
         .filter(Boolean)
         .join(" · ");
 
@@ -281,10 +280,9 @@ export default function Dashboard({ settings: initialSettings }: { settings: Use
           animate={{ opacity: 1, y: 0 }}
           className="mt-4 rounded-2xl border border-dashed border-ember-line px-6 py-14 text-center"
         >
-          <p className="mx-auto mb-5 max-w-xs text-lg font-semibold">
+          <p className="mx-auto mb-6 max-w-xs text-lg font-semibold">
             {streaks.length === 0 ? "Nothing started yet. Start with one small challenge." : "Nothing running now. Start the next one."}
           </p>
-          <PathStrip active="challenge" center className="mx-auto mb-6 max-w-xs text-[11px] text-paper-dim" />
           <button
             onClick={() => setAdding(true)}
             onPointerDown={() => void loadAdd()}

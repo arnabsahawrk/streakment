@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { isCompleted, kindOf, type RuleRow } from "./streak";
+import { isSucceeded, kindOf, type RuleRow } from "./streak";
 
 export const locked = () => NextResponse.json({ error: "Locked" }, { status: 401 });
 
@@ -36,29 +36,29 @@ export function refusal(action: Action, row: RefusalRow | undefined): { status: 
   }
   if (row.archived) return { status: 409, message: "Already archived." };
 
-  const completed = isCompleted(row);
+  const succeeded = isSucceeded(row);
   const paused = kind === "legend" && !row.start_date;
 
   switch (action) {
     case "rename":
-      if (completed) return { status: 403, message: "Completed. It can't be edited." };
+      if (succeeded) return { status: 403, message: "Succeeded. It can't be edited." };
       if (row.renamed) return { status: 403, message: "Already renamed once. It's locked." };
       break;
     case "fail":
-      if (completed) return { status: 409, message: "Completed. Finish and archive it." };
+      if (succeeded) return { status: 409, message: "Succeeded. Finish and archive it." };
       if (paused) return { status: 409, message: "Already paused. Tap Begin." };
       break;
     case "begin":
       if (kind === "challenge") return { status: 409, message: "A challenge never pauses." };
       break;
     case "archive":
-      if (kind === "challenge" && !completed) {
-        return { status: 409, message: "A challenge ends by completing or failing." };
+      if (kind === "challenge" && !succeeded) {
+        return { status: 409, message: "A challenge ends by succeeding or failing." };
       }
       break;
     case "archive-infinite":
-      if (kind !== "legend" || !completed) {
-        return { status: 409, message: "Only a completed Legend can become Infinite." };
+      if (kind !== "legend" || !succeeded) {
+        return { status: 409, message: "Only a Legend that has succeeded can become Infinite." };
       }
       break;
     default:

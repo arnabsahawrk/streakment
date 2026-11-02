@@ -7,7 +7,6 @@ import { useState } from "react";
 import CharCount from "./CharCount";
 import { Buttons, ErrorLine, FIELD, LABEL } from "./DialogParts";
 import Modal from "./Modal";
-import PathStrip from "./PathStrip";
 
 /** Start a streakment: Accept Challenge (the default, because the path starts
  *  small) or Become Legend. Infinite is never started here. */
@@ -99,7 +98,6 @@ export function AddStreakDialog({
         {pick("challenge", "Accept Challenge", "Small and fixed. Do or die.")}
         {pick("legend", "Become Legend", "365 days. Failed sends it back to the start.")}
       </div>
-      <PathStrip active={type} className="mt-3 text-[11px] text-paper-dim" />
 
       {type === "challenge" && (
         <div className="mt-4">

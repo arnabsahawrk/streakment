@@ -25,3 +25,20 @@ export async function send<T>(
     return { ok: false, error: "No connection. Try again." };
   }
 }
+
+/** The same for reading. A 401 (the app locked in the meantime) goes to the
+ *  lock screen instead of leaving a screen stuck on "couldn't load". */
+export async function get<T>(url: string): Promise<Reply<T>> {
+  try {
+    const res = await fetch(url);
+    if (res.status === 401) {
+      window.location.assign("/unlock");
+      return { ok: false, error: "Locked." };
+    }
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) return { ok: false, error: typeof data?.error === "string" ? data.error : "Didn't load." };
+    return { ok: true, data: data as T };
+  } catch {
+    return { ok: false, error: "No connection. Try again." };
+  }
+}

@@ -23,7 +23,7 @@ export default function StreakCounter({
   paint: Paint;
   /** A running count flickers softly, like a flame. */
   live?: boolean;
-  /** The foil drifts. Only for the Legend foil, and not once stopped. */
+  /** The foil drifts. Only for the Legend foil. */
   shimmer?: boolean;
   /** Bigger type, for the Infinite card (which has no ring to fit inside). */
   large?: boolean;

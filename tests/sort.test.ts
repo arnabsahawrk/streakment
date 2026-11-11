@@ -57,12 +57,15 @@ test("sorting never changes the list it was given", () => {
   assert.equal(JSON.stringify(set), copy);
 });
 
-test("the Infinite view: counting first (longest first), stopped after", () => {
+test("the Infinite view: longest count first, ties by the order they were made", () => {
   const rows = [
-    row("a", "infinite", null, 500, 1, { stopped_at: daysAgo(100) }), // stopped at 400
-    row("b", "infinite", null, 380, 2),
-    row("c", "infinite", null, 900, 3),
-    row("d", "infinite", null, 700, 4, { stopped_at: daysAgo(50) }), // stopped at 650
+    row("a", "infinite", null, 380, 2),
+    row("b", "infinite", null, 900, 3),
+    row("c", "infinite", null, 380, 1), // ties with a, made first
+    row("d", "infinite", null, 700, 4),
   ];
-  assert.equal(ids(sortInfinite(rows, NOW)), "cbda");
+  assert.equal(ids(sortInfinite(rows, NOW)), "bdca");
+  const copy = JSON.stringify(rows);
+  sortInfinite(rows, NOW);
+  assert.equal(JSON.stringify(rows), copy, "sorting never changes the list it was given");
 });

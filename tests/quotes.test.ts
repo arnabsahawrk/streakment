@@ -4,8 +4,10 @@ import { POOLS, pickQuote, quoteKindFor, type QuoteKind } from "../src/lib/quote
 
 const kinds = Object.keys(POOLS) as QuoteKind[];
 
-test("four pools: created, milestone, challenge_complete, legend", () => {
-  assert.deepEqual(kinds.sort(), ["challenge_complete", "created", "legend", "milestone"]);
+test("the pools: created, milestone, challenge_complete, legend, infinite (and infinite_year, which shares it)", () => {
+  assert.deepEqual(kinds.sort(), ["challenge_complete", "created", "infinite", "infinite_year", "legend", "milestone"]);
+  assert.equal(POOLS.infinite_year, POOLS.infinite, "an Infinite's promise and its yearly marks draw from one pool");
+  assert.ok(POOLS.infinite.length >= 10);
   assert.ok(POOLS.created.length >= 9);
   assert.ok(POOLS.milestone.length >= 31);
   assert.ok(POOLS.challenge_complete.length >= 8);
@@ -54,6 +56,16 @@ test("the same email always gets the same quote; different emails differ", () =>
     const q = pickQuote("created", `s${i}`);
     assert.ok(POOLS.created.includes(q));
   }
+});
+
+test("an Infinite sends only from its own pool", () => {
+  assert.equal(quoteKindFor("infinite_year", 730), "infinite");
+  assert.equal(quoteKindFor("created", 369, true), "infinite");
+  assert.equal(quoteKindFor("created", 0, false), "created", "a Challenge's and a Legend's promise stay with the beginnings");
+  const picked = new Set<string>();
+  for (let i = 0; i < 100; i++) picked.add(pickQuote("infinite", `streak-${i}:${730}`).text);
+  assert.ok(picked.size >= 6, `only ${picked.size} different quotes over 100 yearly emails`);
+  for (const q of POOLS.infinite) assert.ok(q.by.trim().length > 2);
 });
 
 test("the 365-day milestone email draws from the Legend pool", () => {

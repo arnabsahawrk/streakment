@@ -3,12 +3,13 @@ import sql from "@/lib/db";
 import { isUnlocked } from "@/lib/session";
 import { LIMITS, clamp } from "@/lib/limits";
 import { MAX_GOAL_DAYS } from "@/lib/streak";
-import { sendEmail } from "@/lib/email";
-import { buildStreakEmail, type EmailStreak } from "@/lib/emailTemplate";
-import { NOTIFY_EMAIL } from "@/lib/config";
+import type { EmailStreak } from "@/lib/emailTemplate";
+import { sendCreatedEmailAfterReply } from "@/lib/notify";
 import { failure, locked, serverError } from "@/lib/api";
 
-/** Not archived: every layer (challenge, legend, infinite), oldest first.
+/** On the home screen: every layer (challenge, legend, infinite) that has not
+ *  ended, oldest first. A stopped Infinite has ended, so it is not here: it is
+ *  in the archive.
  *  `?archived=true`: everything that has ended, newest first: archived
  *  Challenges and Legends (each Legend marked when it went on as an Infinite
  *  streakment) and Infinite streakments that were stopped for good. */
@@ -25,7 +26,7 @@ export async function GET(req: Request) {
           where s.archived = true or s.stopped_at is not null
           order by coalesce(s.archived_at, s.stopped_at) desc
         `
-      : await sql`select * from streaks where archived = false order by created_at asc`;
+      : await sql`select * from streaks where archived = false and stopped_at is null order by created_at asc`;
     return NextResponse.json(rows);
   } catch (e) {
     return serverError("load your streakments", e);
@@ -71,21 +72,8 @@ export async function POST(req: Request) {
     return serverError("save that", e);
   }
 
-  // Best effort: the streakment exists either way, so an email problem here
-  // never fails the request. Only the daily cron needs the claim-then-send
-  // dance (it retries); this fires exactly once, inline.
-  try {
-    const [settings] = await sql`select email_milestones, timezone from user_settings where singleton = true`;
-    if (settings?.email_milestones) {
-      const mail = buildStreakEmail("created", row as unknown as EmailStreak, 0, settings.timezone);
-      const ok = await sendEmail({ to: NOTIFY_EMAIL, subject: mail.subject, html: mail.html, text: mail.text });
-      if (ok) {
-        await sql`insert into email_log (streak_id, kind, marker) values (${row.id}, 'created', '0') on conflict do nothing`;
-      }
-    }
-  } catch (e) {
-    console.error("creation email failed:", e instanceof Error ? e.message : "unknown error");
-  }
+  // Its first email, a promise, goes out after the reply (best effort).
+  sendCreatedEmailAfterReply(row as unknown as EmailStreak);
 
   return NextResponse.json(row, { status: 201 });
 }

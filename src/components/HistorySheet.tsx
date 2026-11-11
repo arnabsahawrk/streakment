@@ -3,14 +3,19 @@
 import { now, useDisplay } from "@/lib/clock";
 import { dayWord, fmtNum, typeLabel } from "@/lib/format";
 import { resultOf, viewOf } from "@/lib/progress";
+import { FAILED_PAINT, SUCCEEDED_PAINT } from "@/lib/tiers";
 import { get } from "@/lib/request";
 import type { FailEntry, Streak } from "@/lib/types";
 import { useEffect, useState } from "react";
 import Loading from "./Loading";
 import Modal from "./Modal";
 
+/** Fails listed at a time. A Legend can fail many times over the years;
+ *  "Show more" only appears once there are more than this. */
+const FAILS_PAGE = 30;
+
 const DT = "text-[11px] uppercase tracking-wide text-paper-dim";
-const TONE = { succeeded: "#FFC233", failed: "#F0877F", archived: "#F2ECE3" } as const;
+const TONE = { succeeded: SUCCEEDED_PAINT.solid, failed: FAILED_PAINT.solid, archived: "#F2ECE3" } as const;
 
 /** The journey of one streakment, running or archived: when it began, how
  *  often it failed, how far it got, and every fail with its dates and note.
@@ -19,6 +24,7 @@ const TONE = { succeeded: "#FFC233", failed: "#F0877F", archived: "#F2ECE3" } as
 export default function HistorySheet({ streakId, onClose }: { streakId: string; onClose: () => void }) {
   const [data, setData] = useState<{ streak: Streak; fails: FailEntry[] } | null>(null);
   const [failed, setFailed] = useState(false);
+  const [shown, setShown] = useState(FAILS_PAGE);
   const d = useDisplay();
 
   useEffect(() => {
@@ -112,7 +118,7 @@ export default function HistorySheet({ streakId, onClose }: { streakId: string; 
           <p className="pb-2 text-sm text-paper-dim">Never failed.</p>
         ) : (
           <ul className="flex flex-col gap-3 pb-2">
-            {data.fails.map((f, i) => (
+            {data.fails.slice(0, shown).map((f, i) => (
               <li
                 key={f.id}
                 className="sm-rise border-b border-ember-line pb-3 last:border-0"
@@ -130,6 +136,14 @@ export default function HistorySheet({ streakId, onClose }: { streakId: string; 
               </li>
             ))}
           </ul>
+        )}
+        {data.fails.length > shown && (
+          <button
+            onClick={() => setShown((n) => n + FAILS_PAGE)}
+            className="press mx-auto mb-2 mt-3 block rounded-full border border-ember-line px-5 py-2 text-xs text-paper-dim hover:border-flame hover:text-paper"
+          >
+            Show {Math.min(FAILS_PAGE, data.fails.length - shown)} more · {data.fails.length - shown} left
+          </button>
         )}
       </div>
     </Modal>

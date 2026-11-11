@@ -84,14 +84,36 @@ const LEGEND: Quote[] = [
   { text: "We are what we repeatedly do. Excellence, then, is not an act, but a habit.", by: "Will Durant" },
 ];
 
-export type EmailKind = "created" | "milestone" | "challenge_complete";
-export type QuoteKind = EmailKind | "legend";
+/** Infinite: no finish line, so what carries it is time, patience and
+ *  showing up again. Used for its first email and for every yearly one. */
+const INFINITE: Quote[] = [
+  { text: "Great works are performed not by strength but perseverance.", by: "Samuel Johnson, Rasselas" },
+  { text: "The drop hollows out the stone, not by force but by falling often.", by: "Ovid, Epistulae ex Ponto" },
+  { text: "Traveler, there is no road; the road is made by walking.", by: "Antonio Machado" },
+  { text: "Practice becomes firmly rooted when it is done for a long time, without a break, and with sincere devotion.", by: "Patanjali, Yoga Sutras 1.14" },
+  { text: "The most beloved of deeds to Allah are those that are most consistent, even if they are small.", by: "Prophet Muhammad, Sahih al-Bukhari" },
+  { text: "It does not matter how slowly you go as long as you do not stop.", by: "Confucius" },
+  { text: "Be as careful at the end as at the beginning, and there will be no failure.", by: "Lao Tzu, Tao Te Ching 64" },
+  { text: "We are what we repeatedly do. Excellence, then, is not an act, but a habit.", by: "Will Durant" },
+  { text: "It is not that we have a short time to live, but that we waste a lot of it.", by: "Seneca, On the Shortness of Life" },
+  { text: "Perseverance is not a long race; it is many short races one after the other.", by: "Walter Elliot" },
+  { text: "Fall seven times, stand up eight.", by: "Japanese proverb" },
+  { text: "Slow and steady wins the race.", by: "Aesop" },
+];
+
+/** The four emails a streakment can send: its promise when it starts, a
+ *  milestone, a Challenge succeeding, and an Infinite's yearly mark. */
+export type EmailKind = "created" | "milestone" | "challenge_complete" | "infinite_year";
+export type QuoteKind = EmailKind | "legend" | "infinite";
 
 export const POOLS: Record<QuoteKind, Quote[]> = {
   created: CREATED,
   milestone: MILESTONE,
   challenge_complete: CHALLENGE_SUCCEEDED,
   legend: LEGEND,
+  infinite: INFINITE,
+  // An Infinite's yearly email and its first one share a pool (see quoteKindFor).
+  infinite_year: INFINITE,
 };
 
 /** A small, stable hash (FNV-1a) so the same email always gets the same quote. */
@@ -109,7 +131,10 @@ export function pickQuote(kind: QuoteKind, seed: string): Quote {
   return pool[hash(`${kind}:${seed}`) % pool.length];
 }
 
-/** The 365-day milestone email draws from the Legend pool. */
-export function quoteKindFor(email: EmailKind, day: number): QuoteKind {
+/** Which pool an email draws from: the 365-day milestone from Legend, and
+ *  everything an Infinite sends (its promise and its yearly marks) from its
+ *  own. */
+export function quoteKindFor(email: EmailKind, day: number, infinite = false): QuoteKind {
+  if (email === "infinite_year" || (email === "created" && infinite)) return "infinite";
   return email === "milestone" && day >= 365 ? "legend" : email;
 }

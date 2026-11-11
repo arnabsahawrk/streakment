@@ -12,6 +12,7 @@ module.exports = {
         "paper-dim": "#A79C8C",
         flame: "#FF6B35",
         gold: "#FFC233",
+        infinite: "#F04BD7",
       },
       fontFamily: {
         sans: ["var(--font-roboto-mono)", "ui-monospace", "monospace"],

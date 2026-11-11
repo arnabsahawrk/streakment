@@ -17,7 +17,7 @@ export async function GET() {
       from streaks
     `;
     const fails = await sql`
-      select streak_id, streak_reached, run_start, failed_at
+      select streak_id, streak_reached, failed_at
       from fail_log
       order by failed_at asc
     `;

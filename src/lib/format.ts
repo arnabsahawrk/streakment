@@ -29,3 +29,14 @@ export const PATH_LABELS = ["Accept Challenge", "Become Legend", "Infinite Strea
 export function typeLabel(kind: Kind): string {
   return kind === "challenge" ? PATH_LABELS[0] : kind === "legend" ? PATH_LABELS[1] : PATH_LABELS[2];
 }
+
+/** How long an Infinite has run, in years and days: 369 is "1 year · 4 days",
+ *  730 is "2 years". Empty under a year (it never is for an Infinite, which
+ *  starts from a finished Legend). */
+export function elapsedLabel(days: number): string {
+  const years = Math.floor(days / 365);
+  if (years < 1) return "";
+  const rest = days - years * 365;
+  const y = `${fmtNum(years)} ${years === 1 ? "year" : "years"}`;
+  return rest > 0 ? `${y} · ${rest} ${dayWord(rest)}` : y;
+}

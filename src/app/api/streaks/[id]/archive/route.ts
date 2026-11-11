@@ -3,6 +3,8 @@ import sql from "@/lib/db";
 import { isUnlocked } from "@/lib/session";
 import { LIMITS, clamp } from "@/lib/limits";
 import { succeededSql, elapsedDaysSql } from "@/lib/sqlRules";
+import type { EmailStreak } from "@/lib/emailTemplate";
+import { sendCreatedEmailAfterReply } from "@/lib/notify";
 import { failure, isId, locked, refusal, serverError } from "@/lib/api";
 
 /** Archive, with the closing note (required).
@@ -13,6 +15,7 @@ import { failure, isId, locked, refusal, serverError } from "@/lib/api";
  *  - `infinite: true` (Archive and Infinite): a SUCCEEDED Legend only. One
  *    statement archives it and makes the Infinite row, which copies the
  *    Legend's start_date, so an Infinite made on the 369th day starts at 369.
+ *    Its first email (a promise, with the road so far) goes out after the reply.
  *
  *  max_streak banks the capped count, never the raw elapsed days.
  *  An Infinite streakment is never archived: it can only be stopped. */
@@ -45,7 +48,10 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
         select (select row_to_json(a) from archived_one a) as archived_row,
                (select row_to_json(m) from made m) as infinite_row
       `;
-      if (r?.archived_row) return NextResponse.json({ archived: r.archived_row, infinite: r.infinite_row });
+      if (r?.archived_row) {
+        if (r.infinite_row) sendCreatedEmailAfterReply(r.infinite_row as EmailStreak);
+        return NextResponse.json({ archived: r.archived_row, infinite: r.infinite_row });
+      }
     } else {
       const [row] = await sql`
         update streaks set

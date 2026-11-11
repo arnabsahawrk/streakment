@@ -65,6 +65,32 @@ export const FOIL_PAINT: Paint = {
   foil: true,
 };
 
+/** Infinite: a colour of its own, an orchid magenta. Legend is the gold foil;
+ *  no milestone, outcome or state uses this hue, so wherever it shows up it
+ *  can only mean Infinite. */
+export const INFINITE_PAINT: Paint = {
+  solid: "#F04BD7",
+  from: "#B72CD8",
+  to: "#FF8BE0",
+  stops: [
+    { at: 0, color: "#B72CD8" },
+    { at: 50, color: "#F04BD7" },
+    { at: 100, color: "#FF8BE0" },
+  ],
+  css: "linear-gradient(135deg, #B72CD8 0%, #F04BD7 50%, #FF8BE0 100%)",
+  glow: "#F04BD738",
+  foil: false,
+};
+
+/** Accept Challenge's own colour wherever the layer is named: the app's
+ *  flame orange, brighter than the Commit milestone it starts out in. */
+export const CHALLENGE_PAINT: Paint = makePaint("#FF6B35", "#FF8450", "#FFAB7A");
+
+/** How a streakment ended, wherever that is told with a colour: green for
+ *  succeeded, red for failed. */
+export const SUCCEEDED_PAINT: Paint = makePaint("#1FAA59", "#3DD16B", "#6BE595");
+export const FAILED_PAINT: Paint = makePaint("#D92B2B", "#FF4D4D", "#FF7B6E");
+
 /** Day Zero and paused: neutral grey. */
 export const NEUTRAL_PAINT: Paint = {
   ...makePaint("#6F6A5F", "#8A8578", "#A39D8F"),

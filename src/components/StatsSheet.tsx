@@ -3,13 +3,14 @@
 import { now, useDisplay } from "@/lib/clock";
 import { dayWord, fmtNum } from "@/lib/format";
 import { reducedMotion } from "@/lib/motion";
-import { BLOCKS, BLOCK_HOURS, GRID_DAYS, buildStats, type StatFail, type StatStreak } from "@/lib/stats";
+import { LAYER_PAINTS } from "@/lib/archive";
+import { BLOCKS, BLOCK_HOURS, GRID_DAYS, buildStats, standing, type StatFail, type StatStreak } from "@/lib/stats";
 import { get } from "@/lib/request";
-import { statsCache } from "@/lib/statsCache";
-import { FOIL_PAINT, GOLD, TIERS, getTier } from "@/lib/tiers";
-import { Flame, Target } from "lucide-react";
+import { CACHE_MS, statsCache } from "@/lib/cache";
+import { FAILED_PAINT, GOLD, INFINITE_PAINT, SUCCEEDED_PAINT, TIERS, getTier, type Paint } from "@/lib/tiers";
+import { Flame, Swords } from "lucide-react";
 import { animate } from "motion/react";
-import { Fragment, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { Fragment, useEffect, useId, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import InfiniteMark from "./InfiniteMark";
 import Loading from "./Loading";
 import Modal from "./Modal";
@@ -20,17 +21,12 @@ interface Data {
 }
 
 /** One read, kept for 60 seconds in memory and dropped on any change (see
- *  dropStatsCache). Stats never write to the database. */
-const CACHE_MS = 60_000;
+ *  dropCaches). Stats never write to the database. */
 const cached = (): Data | null =>
   statsCache.data && Date.now() - statsCache.at < CACHE_MS ? (statsCache.data as Data) : null;
 
 const FLAME = "#FF6B35";
 const FLAME_TO = "#FFA060";
-const FAILED = "#F0877F";
-const MUTED = "#4A3F36";
-const PAUSED = "#CFC4B2";
-const ARCHIVED = "#857869";
 const delay = (i: number, step = 55): CSSProperties => ({ animationDelay: `${i * step}ms` });
 
 /** A number that counts up to its value when it appears. Frames go straight
@@ -77,6 +73,35 @@ function Glow({ color, className = "" }: { color: string; className?: string }) 
       className={`pointer-events-none absolute h-28 w-28 rounded-full ${className}`}
       style={{ background: `radial-gradient(circle, ${color}33, transparent 70%)` }}
     />
+  );
+}
+
+/** A station on The path: a round badge with a hairline ring in its layer's
+ *  own gradient, a dark disc with a soft tint of it, and the glyph drawn in
+ *  that same gradient, so the three layers read as one set. */
+function PathBadge({ paint, children }: { paint: Paint; children: (stroke: string) => ReactNode }) {
+  const gradient = `path-${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
+  return (
+    <span
+      className="relative flex h-11 w-11 items-center justify-center rounded-full"
+      style={{
+        border: "1.5px solid transparent",
+        backgroundImage: `radial-gradient(circle at 50% 28%, ${paint.glow}, transparent 72%), linear-gradient(#1C1815, #1C1815), ${paint.css}`,
+        backgroundOrigin: "padding-box, padding-box, border-box",
+        backgroundClip: "padding-box, padding-box, border-box",
+      }}
+    >
+      <svg width="0" height="0" className="absolute" aria-hidden>
+        <defs>
+          <linearGradient id={gradient} x1="0" y1="0" x2="1" y2="1">
+            {paint.stops.map((st) => (
+              <stop key={st.at} offset={`${st.at}%`} stopColor={st.color} />
+            ))}
+          </linearGradient>
+        </defs>
+      </svg>
+      {children(`url(#${gradient})`)}
+    </span>
   );
 }
 
@@ -144,99 +169,99 @@ export default function StatsSheet({ onClose }: { onClose: () => void }) {
     const p = model.pattern;
     const maxFailed = Math.max(1, ...model.mostFailed.map((b) => b.count));
     const longest = o.longest;
-    const longestPaint = longest ? (longest.badge === "Infinite" ? FOIL_PAINT : getTier(longest.days)) : null;
-    // Alive, paused, succeeded-but-not-yet-archived and archived: together exactly "started".
-    const waiting = Math.max(0, o.started - o.alive - o.paused - o.archived);
+    const longestPaint = longest ? (longest.badge === "Infinite" ? INFINITE_PAINT : getTier(longest.days)) : null;
+    const st = standing(o);
     const challenges = o.challengesSucceeded + o.challengesFailed;
 
     const steps = [
       {
         name: "Accept Challenge",
-        node: (
-          <span className="flex h-9 w-9 items-center justify-center rounded-full" style={{ background: TIERS[1].css }}>
-            <Target size={16} aria-hidden style={{ color: "#14110E" }} />
-          </span>
-        ),
+        paint: LAYER_PAINTS.challenge,
+        glyph: (stroke: string) => <Swords size={22} strokeWidth={2} stroke={stroke} aria-hidden />,
         lines: [[o.challengesSucceeded, "succeeded"]] as [number, string][],
-        color: TIERS[1].solid,
+        color: LAYER_PAINTS.challenge.solid,
       },
       {
         name: "Become Legend",
-        node: (
-          <span className="flex h-9 w-9 items-center justify-center rounded-full" style={{ background: FOIL_PAINT.css }}>
-            <Flame size={16} aria-hidden style={{ color: "#14110E" }} />
-          </span>
-        ),
-        lines: [[o.legendsReached, "reached"]] as [number, string][],
+        paint: LAYER_PAINTS.legend,
+        glyph: (stroke: string) => <Flame size={20} strokeWidth={2} stroke={stroke} aria-hidden />,
+        lines: [[o.legendsSucceeded, "succeeded"]] as [number, string][],
         color: GOLD,
       },
       {
         name: "Infinite Streakment",
-        node: (
-          <span
-            className="flex h-9 w-9 items-center justify-center rounded-full"
-            style={{
-              border: "1px solid transparent",
-              backgroundImage: `linear-gradient(#1C1815, #1C1815), ${FOIL_PAINT.css}`,
-              backgroundOrigin: "padding-box, border-box",
-              backgroundClip: "padding-box, border-box",
-            }}
-          >
-            <InfiniteMark width={20} stroke={2.6} />
-          </span>
-        ),
-        lines: [
-          [o.infiniteRunning, "running"],
-          [o.infiniteStopped, "stopped"],
-        ] as [number, string][],
-        color: "#A58BFF",
+        paint: INFINITE_PAINT,
+        glyph: () => <InfiniteMark width={26} stroke={2.4} />,
+        lines: [[o.infiniteRunning, "running"]] as [number, string][],
+        color: INFINITE_PAINT.solid,
       },
     ];
 
     body = (
       <div className="flex flex-col gap-7 pb-1">
-        {/* 1. One card: how many streakments, where they stand, how often I failed,
-               and how often I succeeded. */}
-        <div className={`${CARD} sm-rise flex flex-col items-center p-5 text-center`} style={hairline(GOLD, "#FF8A3D")}>
+        {/* 1. One card: how many streakments, and where every one of them stands.
+               alive + paused + failed + succeeded add up to the total, so the bar
+               is exact; archived is a share of that same total (every failed one
+               and the succeeded ones put away), drawn as its own thin track. */}
+        <div className={`${CARD} sm-rise p-5`} style={hairline(GOLD, "#FF8A3D")}>
           <Glow color={GOLD} className="left-1/2 -top-12 h-32 w-32 -translate-x-1/2" />
-          <span
-            className="relative flex h-7 w-7 items-center justify-center rounded-full"
-            style={{ background: `${GOLD}1F`, border: `1px solid ${GOLD}55` }}
-          >
-            <Flame size={14} aria-hidden style={{ color: GOLD }} />
-          </span>
-          <p className={`${BIG} relative mt-3`} style={{ backgroundImage: `linear-gradient(135deg, ${GOLD}, #FF8A3D)` }}>
-            <CountUp to={o.started} />
-          </p>
-          <p className={`${LABEL} relative mt-2.5`}>Streakments</p>
-          {o.started > 0 && (
-            <div className="relative mt-3 flex h-1.5 w-full gap-0.5 overflow-hidden rounded-full">
-              {o.alive > 0 && <span className="rounded-full" style={{ flex: o.alive, background: FLAME }} />}
-              {o.paused > 0 && <span className="rounded-full" style={{ flex: o.paused, background: PAUSED }} />}
-              {waiting > 0 && <span className="rounded-full" style={{ flex: waiting, background: GOLD }} />}
-              {o.archived > 0 && <span className="rounded-full" style={{ flex: o.archived, background: ARCHIVED }} />}
+          <div className="relative flex flex-col items-center text-center">
+            <span
+              className="flex h-7 w-7 items-center justify-center rounded-full"
+              style={{ background: `${GOLD}1F`, border: `1px solid ${GOLD}55` }}
+            >
+              <Flame size={14} aria-hidden style={{ color: GOLD }} />
+            </span>
+            <p className={`${BIG} mt-3`} style={{ backgroundImage: `linear-gradient(135deg, ${GOLD}, #FF8A3D)` }}>
+              <CountUp to={o.started} />
+            </p>
+            <p className={`${LABEL} mt-2.5`}>Streakments</p>
+          </div>
+
+          {st.total > 0 && (
+            <div
+              role="img"
+              aria-label={`${st.total} streakments: ${st.parts
+                .filter((x) => x.key !== "archived")
+                .map((x) => `${x.count} ${x.label}`)
+                .join(", ")}. ${o.archived} archived.`}
+              className="relative mt-4"
+            >
+              <div className="flex h-2.5 w-full gap-[3px]">
+                {st.bar
+                  .filter((x) => x.count > 0)
+                  .map((x, i) => (
+                    <span
+                      key={x.key}
+                      className="sm-grow min-w-[6px] rounded-full"
+                      style={{ flex: `${x.count} 1 0%`, background: x.fill, ...delay(i, 90) }}
+                    />
+                  ))}
+              </div>
+              <div className="mt-1.5 h-1 w-full overflow-hidden rounded-full bg-ember-line/60">
+                <span
+                  className="sm-grow block h-full rounded-full"
+                  style={{
+                    width: `${o.archived > 0 ? Math.max(2, (o.archived / st.total) * 100) : 0}%`,
+                    background: st.parts[4].fill,
+                    ...delay(4, 90),
+                  }}
+                />
+              </div>
             </div>
           )}
-          <div className="relative mt-3 grid w-full grid-cols-4 gap-1">
-            {(
-              [
-                ["alive", o.alive, FLAME],
-                ["paused", o.paused, PAUSED],
-                ["failed", o.failed, FAILED],
-                ["archived", o.archived, ARCHIVED],
-              ] as const
-            ).map(([label, n, color]) => (
-              <div key={label}>
-                <p className="font-mono text-base font-semibold leading-none tabular-nums" style={{ color }}>
-                  {n}
+
+          <div className="relative mt-4 flex flex-wrap justify-center gap-y-3">
+            {st.parts.map((x) => (
+              <div key={x.key} className="w-1/3 text-center min-[350px]:w-1/5">
+                <span aria-hidden className="mx-auto mb-1.5 block h-1.5 w-1.5 rounded-full" style={{ background: x.color }} />
+                <p className="font-mono text-base font-semibold leading-none tabular-nums" style={{ color: x.color }}>
+                  {fmtNum(x.count)}
                 </p>
-                <p className="mt-1.5 text-[9px] uppercase tracking-wide text-paper-dim">{label}</p>
+                <p className="mt-1.5 text-[9px] uppercase tracking-wide text-paper-dim">{x.label}</p>
               </div>
             ))}
           </div>
-          <p className="relative mt-4 w-full border-t border-ember-line pt-3 text-xs" style={{ color: GOLD }}>
-            <span className="font-mono font-semibold tabular-nums">{o.succeeded}</span> succeeded all time
-          </p>
         </div>
 
         {/* 2. The path. */}
@@ -246,7 +271,7 @@ export default function StatsSheet({ onClose }: { onClose: () => void }) {
               {steps.map((s, i) => (
                 <Fragment key={s.name}>
                   <li className="flex min-w-0 flex-1 flex-col items-center text-center">
-                    {s.node}
+                    <PathBadge paint={s.paint}>{s.glyph}</PathBadge>
                     <p className="mt-2 break-words text-[11px] font-medium leading-tight">{s.name}</p>
                     <div className="mt-1.5 flex flex-col gap-0.5">
                       {s.lines.map(([n, label], j) => (
@@ -265,7 +290,7 @@ export default function StatsSheet({ onClose }: { onClose: () => void }) {
                   {i < steps.length - 1 && (
                     <span
                       aria-hidden
-                      className="mt-[17px] h-0.5 w-4 shrink-0 rounded-full"
+                      className="mt-[21px] h-0.5 w-4 shrink-0 rounded-full"
                       style={{ background: `linear-gradient(90deg, ${s.color}, ${steps[i + 1].color})` }}
                     />
                   )}
@@ -292,7 +317,7 @@ export default function StatsSheet({ onClose }: { onClose: () => void }) {
                 className="inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium"
                 style={{ borderColor: `${longestPaint.solid}77`, color: longestPaint.solid, background: `${longestPaint.solid}14` }}
               >
-                <Flame size={12} aria-hidden />
+                {longest.badge === "Infinite" ? <InfiniteMark width={16} stroke={2.4} paint={null} /> : <Flame size={12} aria-hidden />}
                 {longest.badge}
               </span>
             </div>
@@ -313,19 +338,25 @@ export default function StatsSheet({ onClose }: { onClose: () => void }) {
         {challenges > 0 && (
           <Section i={4} title="Challenges">
             <div className={`${CARD} p-4`} style={flat}>
-              <div className="flex h-2 gap-0.5 overflow-hidden rounded-full">
+              <div className="flex h-2.5 gap-[3px] overflow-hidden rounded-full">
                 {o.challengesSucceeded > 0 && (
-                  <span className="rounded-full" style={{ flex: o.challengesSucceeded, background: GOLD }} />
+                  <span
+                    className="sm-grow min-w-[6px] rounded-full"
+                    style={{ flex: `${o.challengesSucceeded} 1 0%`, background: SUCCEEDED_PAINT.css }}
+                  />
                 )}
                 {o.challengesFailed > 0 && (
-                  <span className="rounded-full" style={{ flex: o.challengesFailed, background: MUTED }} />
+                  <span
+                    className="sm-grow min-w-[6px] rounded-full"
+                    style={{ flex: `${o.challengesFailed} 1 0%`, background: FAILED_PAINT.css, ...delay(1, 90) }}
+                  />
                 )}
               </div>
               <p className="mt-3 flex justify-between text-xs">
-                <span style={{ color: GOLD }}>
+                <span style={{ color: SUCCEEDED_PAINT.solid }}>
                   <span className="font-mono font-semibold tabular-nums">{o.challengesSucceeded}</span> succeeded
                 </span>
-                <span className="text-paper-dim">
+                <span style={{ color: FAILED_PAINT.solid }}>
                   <span className="font-mono font-semibold tabular-nums">{o.challengesFailed}</span> failed
                 </span>
               </p>
@@ -357,7 +388,7 @@ export default function StatsSheet({ onClose }: { onClose: () => void }) {
 
         {/* 6. When I failed: weekday by time of day. */}
         {p.total > 0 && (
-          <Section i={6} title="When I failed">
+          <Section i={6} title="When I failed" note={`${fmtNum(p.total)} ${p.total === 1 ? "fail" : "fails"} in total.`}>
             <div className={`${CARD} p-4`} style={flat}>
               <div className="grid grid-cols-[2.5rem_repeat(4,minmax(0,1fr))] gap-1 text-[10px]">
                 <span />

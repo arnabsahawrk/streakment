@@ -135,6 +135,13 @@ body::-webkit-scrollbar,
   animation: sm-foil-border 8s ease-in-out infinite alternate;
 }
 
+/* The two lights running round an Infinite's loop. The offset is exactly half
+   the loop's length, the gap between the lights, so the restart cannot be seen. */
+@keyframes sm-orbit {
+  to { stroke-dashoffset: -246.09; }
+}
+.sm-orbit { animation: sm-orbit 7s linear infinite; }
+
 /* Keyboard focus is always visible; a tap never draws the ring. */
 :focus-visible {
   outline: 2px solid #FF6B35;

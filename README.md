@@ -26,32 +26,62 @@ not indexed by search engines.
 3. **Infinite Streakment.** Made only by **Archive and Infinite** on a Legend
    that has succeeded, and it keeps counting from the real day (convert on
    day 369 and it starts at 369). It keeps the why it began with. No
-   milestones, no emails, no Failed. It can only be **stopped**, once, and then
-   it is frozen for good.
+   milestones, no Failed. It has no goal, so instead of a ring its card has an
+   ∞ with two lights circling it for ever, the count, and its age in years and
+   days. It can only be **stopped**, once: the count freezes for good and the
+   card leaves the home screen for the archive.
 
 An Accept Challenge that reaches its goal, or a Legend that reaches day 365,
 has **succeeded**: it stops counting and offers **Finish and Archive** (a Legend
 also offers **Archive and Infinite**). The colours follow the risk of
 breaking: hot crimson on day 1, cooling through orange, amber, lime, green,
-teal and blue to violet, and a gold foil for Legend. Everything else the app
+teal and blue to violet, and a gold foil for Legend. Infinite has a colour
+only it uses, an orchid magenta; Succeeded is green and Failed is red. Everything else the app
 shows (days, succeeded, best, stats) is worked out from the start dates, so
 there are no counters to drift and nothing has to run at midnight.
 
 The **Archive** lists everything that has ended: archived Challenges and
-Legends, and Infinite streakments that were stopped. Each card opens with one
-highlight (Succeeded or Failed; the milestone a Legend reached, or Infinite;
-Stopped). A dropdown filters by type, a second one sorts (the choices change
-with the filter), chips narrow by outcome, and a box searches.
+Legends, and Infinite streakments that were stopped. Each card opens with its
+pills, every one in the colour of what it says: a Challenge is *Succeeded* or
+*Failed*; a Legend shows the highest milestone it reached (*Legend* at 365),
+then *Succeeded* or *Failed* (a Legend archived early failed), then *Infinite*
+if it went on as one; a stopped Infinite shows *Infinite* and *Stopped*. A
+dropdown filters by type, a second one sorts (Newest, Oldest, Longest,
+Shortest, and Most failed for Legends), the pills *Succeeded*, *Failed* and
+*Infinite* narrow by outcome (tap again to let one go), and a box searches.
+
+It is built to stay quick when it gets long: only a page of 20 cards is drawn
+at a time and **Show more** appears only once there are more than that; the
+filter, sort and search bar appears only once there are six or more cards; the
+list is read once and kept for a minute, so reopening it costs no database
+read. The home screen pages the same way (it only ever matters if a pile of
+succeeded cards is left unarchived), and so does a Legend's list of fails.
 
 ## Emails
 
-Three kinds, all to one address (`NOTIFY_EMAIL` in `src/lib/config.ts`), sent
-through Brevo, each with a plain-text copy: when a streakment **starts**, at
-each Legend **milestone**, and when a Challenge has **succeeded**. Never for
-Infinite, Failed or the archive. A global switch and a per-streakment mute are
-in the app. The daily job (`/api/cron/daily`, 03:00 UTC in `vercel.json`)
-sends what is due, and a ledger table makes sure the same email can never go
-out twice. The quotes live in `src/lib/quotes.ts`.
+Four kinds, all to one address (`NOTIFY_EMAIL` in `src/lib/config.ts`), sent
+through Brevo, each with a plain-text copy, in two voices:
+
+- **The promise**, when a streakment **starts**: an Accept Challenge, a Become
+  Legend, or an Infinite (made by Archive and Infinite). The only email that
+  speaks in the first person: a short promise to myself, the road drawn under
+  it (a Challenge's days in the colours it will wear, every Legend milestone,
+  an Infinite's ten milestones passed and the ∞ ahead), and a quote.
+- Only details and a quote, no greeting and no cheering: each Legend
+  **milestone**, a Challenge that has **succeeded**, and an Infinite's
+  **yearly mark**. An Infinite emails once for every full year of its count
+  (day 730, 1,095, and so on) until it is stopped, on its own card in its own
+  colour. Made on day 369 it is already in year 2, so its first yearly email is
+  day 730.
+
+Never for Failed or the archive. A global switch and a per-streakment mute are
+in the app (an Infinite has no mute of its own: only the global switch silences
+it). The daily job (`/api/cron/daily`, 03:00 UTC in `vercel.json`) sends what is
+due, one streakment failing never stops the others, and it stops starting new
+sends after 45 seconds and leaves the rest for tomorrow. A ledger table makes
+sure the same email can never go out twice (an Infinite's yearly mark is logged
+as a `milestone` with the marker `y2`, `y3`, ...; the table needs no change).
+The quotes live in `src/lib/quotes.ts`.
 
 ## Setup
 

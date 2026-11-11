@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { DAY_MS } from "../src/lib/streak";
-import { MILESTONE_DAYS, highestMilestone, pendingEmail } from "../src/lib/milestones";
+import { MILESTONE_DAYS, YEAR_DAYS, highestMilestone, ledgerKind, nextYearMs, pendingEmail } from "../src/lib/milestones";
 
 const NOW = Date.UTC(2026, 9, 20, 12, 0, 0);
 const started = (days: number, extraMs = 0) => new Date(NOW - days * DAY_MS - extraMs);
@@ -66,9 +66,66 @@ test("challenge: silent until the goal, then one challenge_complete", () => {
   assert.equal(pendingEmail(challenge(21, 3), NOW), null, "no milestone emails on a challenge");
 });
 
-test("never: infinite, paused, archived, or muted", () => {
-  assert.equal(pendingEmail({ type: "infinite", goal_days: null, start_date: started(400), archived: false, email_enabled: false }, NOW), null);
-  assert.equal(pendingEmail({ type: "infinite", goal_days: null, start_date: started(400), archived: false, email_enabled: true }, NOW), null, "even if the flag were on");
+// An Infinite made from a Legend: it starts on the Legend's own start date, and is
+// made `madeAfter` days into that count (369 when the Legend was archived on day 369).
+const infinite = (days: number, madeAfter = 369, extra = {}) => ({
+  type: "infinite",
+  goal_days: null,
+  start_date: started(days),
+  created_at: new Date(started(days).getTime() + madeAfter * DAY_MS),
+  archived: false,
+  stopped_at: null,
+  email_enabled: false, // the table keeps an Infinite's flag off: it has no per-card mute
+  fail_count: 0,
+  ...extra,
+});
+
+test("infinite: one email for each full year of its count, from the next one after it was made", () => {
+  // Made on day 369 (it already had year 1): silent until day 730.
+  assert.equal(pendingEmail(infinite(369), NOW), null, "the day it was made is the first email's, not a yearly one");
+  assert.equal(pendingEmail(infinite(500), NOW), null);
+  assert.equal(pendingEmail(infinite(729), NOW), null, "one day short of 2 years");
+  assert.deepEqual(pendingEmail(infinite(730), NOW), { kind: "infinite_year", day: 730, marker: "y2" });
+  assert.deepEqual(pendingEmail(infinite(1094), NOW), { kind: "infinite_year", day: 730, marker: "y2" }, "has reached: a missed day loses nothing");
+  assert.deepEqual(pendingEmail(infinite(1095), NOW), { kind: "infinite_year", day: 1095, marker: "y3" });
+  assert.deepEqual(pendingEmail(infinite(3650), NOW), { kind: "infinite_year", day: 3650, marker: "y10" }, "it never stops until it is stopped");
+});
+
+test("infinite: made later than a year mark, only the next year mark counts", () => {
+  // Archived and made Infinite on day 800: year 2 (day 730) was already behind it.
+  assert.equal(pendingEmail(infinite(800, 800), NOW), null);
+  assert.equal(pendingEmail(infinite(1000, 800), NOW), null);
+  assert.deepEqual(pendingEmail(infinite(1095, 800), NOW), { kind: "infinite_year", day: 1095, marker: "y3" });
+  // Made exactly on a mark: that mark is covered by the first email.
+  assert.equal(pendingEmail(infinite(730, 730), NOW), null);
+  assert.equal(pendingEmail(infinite(1094, 730), NOW), null);
+  assert.deepEqual(pendingEmail(infinite(1095, 730), NOW), { kind: "infinite_year", day: 1095, marker: "y3" });
+});
+
+test("infinite: nothing once it is stopped, and nothing without its made-at moment", () => {
+  assert.equal(pendingEmail(infinite(800, 369, { stopped_at: new Date(NOW) }), NOW), null);
+  const { created_at: _gone, ...noMadeAt } = infinite(800);
+  void _gone;
+  assert.equal(pendingEmail(noMadeAt, NOW), null, "never guesses");
+  assert.equal(pendingEmail(infinite(800, 369, { start_date: null }), NOW), null);
+  assert.equal(pendingEmail(infinite(800, 369, { archived: true }), NOW), null);
+});
+
+test("the ledger: a yearly mark is logged as a milestone, with its own marker", () => {
+  assert.equal(ledgerKind("infinite_year"), "milestone");
+  assert.equal(ledgerKind("milestone"), "milestone");
+  assert.equal(ledgerKind("challenge_complete"), "challenge_complete");
+  assert.equal(YEAR_DAYS, 365);
+});
+
+test("an Infinite's next year mark", () => {
+  const start = NOW - 369 * DAY_MS;
+  assert.equal(nextYearMs(start, 369), start + 730 * DAY_MS);
+  assert.equal(nextYearMs(start, 730), start + 1095 * DAY_MS, "on a mark, the next one is a year on");
+  assert.equal(nextYearMs(start, 364), start + 365 * DAY_MS);
+});
+
+test("never: paused, archived, or muted", () => {
   assert.equal(pendingEmail(legend(null), NOW), null);
   assert.equal(pendingEmail(legend(40, { archived: true }), NOW), null);
   assert.equal(pendingEmail(challenge(7, 9, { archived: true }), NOW), null);

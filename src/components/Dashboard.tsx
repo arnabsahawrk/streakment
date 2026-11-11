@@ -2,8 +2,8 @@
 
 import { noteServerDate, now, useMinute, useZone } from "@/lib/clock";
 import { sortInfinite, sortStreaks, useSort } from "@/lib/sort";
-import { dropStatsCache } from "@/lib/statsCache";
-import { isSucceeded, isStopped, kindOf } from "@/lib/streak";
+import { dropCaches } from "@/lib/cache";
+import { isOnDashboard, isSucceeded, kindOf } from "@/lib/streak";
 import { clearTabUnlocked, isTabUnlocked } from "@/lib/tabLock";
 import type { ArchiveResult, Streak, UserSettings } from "@/lib/types";
 import { ChartColumn, Menu, Unlock } from "lucide-react";
@@ -40,6 +40,12 @@ const InfiniteCard = dynamic(loadInfinite, { ssr: false });
 const Sidebar = dynamic(loadSidebar, { ssr: false });
 const AddStreakDialog = dynamic(() => loadAdd().then((m) => m.AddStreakDialog), { ssr: false });
 
+/** Cards drawn at a time. More come with "Show more", which only exists once
+ *  there are more cards than this: far above what is ever running at once, so
+ *  normally it never shows, but a long-neglected pile of succeeded cards can't
+ *  make the home screen heavy. */
+const PAGE = 20;
+
 type Sheet = "archive" | "settings" | "stats" | null;
 
 export default function Dashboard({ settings: initialSettings }: { settings: UserSettings }) {
@@ -52,6 +58,7 @@ export default function Dashboard({ settings: initialSettings }: { settings: Use
   const [adding, setAdding] = useState(false);
   const [locking, setLocking] = useState(false);
   const [view, setView] = useState<"main" | "infinite">("main");
+  const [shown, setShown] = useState(PAGE);
   const sort = useSort();
   const minute = useMinute();
   const zone = useZone();
@@ -154,14 +161,14 @@ export default function Dashboard({ settings: initialSettings }: { settings: Use
   // Each change comes back from the server as the finished row, so the list
   // is updated in place instead of being fetched all over again.
   const saved = useCallback((s: Streak) => {
-    dropStatsCache();
+    dropCaches();
     setStreaks((list) => (list ? list.map((x) => (x.id === s.id ? s : x)) : list));
   }, []);
 
   // A card leaves the home screen: archived, or a failed Challenge. When a
   // Legend went on as Infinite, its new card arrives in the same step.
   const archived = useCallback((r: ArchiveResult) => {
-    dropStatsCache();
+    dropCaches();
     setStreaks((list) => {
       if (!list) return list;
       const rest = list.filter((x) => x.id !== r.archived.id);
@@ -172,7 +179,8 @@ export default function Dashboard({ settings: initialSettings }: { settings: Use
   const nowMs = minute ? minute * 60_000 : now();
 
   const { mine, infinites } = useMemo(() => {
-    const all = streaks ?? [];
+    // A stopped Infinite has left for the archive: it is never drawn here.
+    const all = (streaks ?? []).filter(isOnDashboard);
     return {
       mine: all.filter((s) => kindOf(s) !== "infinite"),
       infinites: all.filter((s) => kindOf(s) === "infinite"),
@@ -182,17 +190,24 @@ export default function Dashboard({ settings: initialSettings }: { settings: Use
   const sortedMine = useMemo(() => sortStreaks(mine, sort, nowMs), [mine, sort, nowMs]);
   const sortedInfinite = useMemo(() => sortInfinite(infinites, nowMs), [infinites, nowMs]);
 
-  // The Infinite view only exists while there is an Infinite streakment.
+  // The Infinite view only exists while there is a counting Infinite streakment.
   const showInfinite = view === "infinite" && infinites.length > 0;
+  useEffect(() => {
+    // Stopping the last one ends that view for good, so a later Infinite
+    // doesn't pull the home screen into it by surprise.
+    if (view === "infinite" && infinites.length === 0) setView("main");
+  }, [view, infinites.length]);
+
+  const list = showInfinite ? sortedInfinite : sortedMine;
+  const visible = list.slice(0, shown);
+  const left = list.length - visible.length;
 
   const paused = mine.filter((s) => !s.start_date).length;
   const succeeded = mine.filter((s) => isSucceeded(s, nowMs)).length;
   const alive = mine.length - paused - succeeded;
-  const stopped = infinites.filter((s) => isStopped(s)).length;
-  const counting = infinites.length - stopped;
 
   const summary = showInfinite
-    ? `${counting} counting · ${stopped} stopped`
+    ? `${infinites.length} counting`
     : [`${alive} alive`, paused > 0 && `${paused} paused`, succeeded > 0 && `${succeeded} succeeded`]
         .filter(Boolean)
         .join(" · ");
@@ -250,9 +265,9 @@ export default function Dashboard({ settings: initialSettings }: { settings: Use
               <button
                 onClick={() => setView(showInfinite ? "main" : "infinite")}
                 aria-pressed={showInfinite}
-                className={`${pill} ${showInfinite ? "border-gold/70 bg-gold/10 text-paper" : "border-ember-line text-paper-dim"}`}
+                className={`${pill} ${showInfinite ? "border-infinite/70 bg-infinite/10 text-paper" : "border-ember-line text-paper-dim"}`}
               >
-                <InfiniteMark width={17} stroke={2.4} foil={false} /> Infinite
+                <InfiniteMark width={17} stroke={2.4} /> Infinite
               </button>
             )}
           </div>
@@ -274,7 +289,7 @@ export default function Dashboard({ settings: initialSettings }: { settings: Use
         ) : (
           <Loading />
         )
-      ) : (showInfinite ? sortedInfinite : sortedMine).length === 0 ? (
+      ) : list.length === 0 ? (
         <motion.div
           initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
@@ -294,7 +309,7 @@ export default function Dashboard({ settings: initialSettings }: { settings: Use
       ) : (
         <div className="relative flex flex-col gap-4">
           <AnimatePresence mode="popLayout">
-            {(showInfinite ? sortedInfinite : sortedMine).map((s, i) => (
+            {visible.map((s, i) => (
               <motion.div
                 key={s.id}
                 layout="position"
@@ -307,13 +322,21 @@ export default function Dashboard({ settings: initialSettings }: { settings: Use
                 exit={{ opacity: 0, scale: 0.95, transition: { duration: 0.3 } }}
               >
                 {kindOf(s) === "infinite" ? (
-                  <InfiniteCard streak={s} onSaved={saved} />
+                  <InfiniteCard streak={s} onStopped={saved} />
                 ) : (
                   <StreakCard streak={s} onSaved={saved} onArchived={archived} />
                 )}
               </motion.div>
             ))}
           </AnimatePresence>
+          {left > 0 && (
+            <button
+              onClick={() => setShown((n) => n + PAGE)}
+              className="press mx-auto rounded-full border border-ember-line px-5 py-2 text-xs text-paper-dim hover:border-flame hover:text-paper"
+            >
+              Show {Math.min(PAGE, left)} more · {left} left
+            </button>
+          )}
         </div>
       )}
 
@@ -333,7 +356,7 @@ export default function Dashboard({ settings: initialSettings }: { settings: Use
             key="add"
             onClose={() => setAdding(false)}
             onCreated={(row) => {
-              dropStatsCache();
+              dropCaches();
               setAdding(false);
               setView("main");
               setStreaks((list) => (list ? [...list, row] : [row]));

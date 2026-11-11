@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { DAY_MS } from "../src/lib/streak";
 import { viewOf, resultOf, PAUSED_LINE } from "../src/lib/progress";
-import { FOIL_PAINT, NEUTRAL_PAINT, getTier } from "../src/lib/tiers";
+import { FOIL_PAINT, INFINITE_PAINT, NEUTRAL_PAINT, getTier } from "../src/lib/tiers";
 
 const T0 = Date.UTC(2026, 9, 1, 12, 0, 0);
 const at = (days: number) => T0 + days * DAY_MS;
@@ -117,8 +117,10 @@ test("live infinite: the count from the real elapsed days, only Stop", () => {
   assert.equal(v.kind, "infinite");
   assert.equal(v.days, 369);
   assert.equal(v.daysLabel, "369");
-  assert.equal(v.paint.foil, true);
-  assert.equal(v.shimmer, true);
+  assert.equal(v.paint, INFINITE_PAINT, "Infinite has a colour of its own");
+  assert.equal(v.paint.foil, false, "only the Legend is a foil");
+  assert.equal(v.color, INFINITE_PAINT.solid);
+  assert.equal(v.shimmer, false, "only the foil shimmers");
   assert.equal(v.badge, null);
   assert.deepEqual(
     [v.canStop, v.canFail, v.canRename, v.canFinish, v.canArchiveInfinite, v.canArchiveEarly, v.canBegin, v.canMute],
@@ -159,8 +161,16 @@ test("archive results: capped, plain, and never past the goal or 365", () => {
   assert.equal(failed.text, "Failed: 8 of 21 days");
   assert.equal(failed.tone, "failed");
   assert.equal(resultOf(legend({ archived: true, archived_at: new Date(at(369)) })).text, "Succeeded: 365 of 365 days");
-  assert.equal(resultOf(legend({ archived: true, archived_at: new Date(at(120)) })).text, "Archived at 120 days");
-  assert.equal(resultOf(legend({ archived: true, start_date: null, archived_at: new Date(at(120)) })).text, "Archived while paused");
+  const early = resultOf(legend({ archived: true, archived_at: new Date(at(120)) }));
+  assert.equal(early.text, "Failed: 120 of 365 days");
+  assert.equal(early.tone, "failed", "a Legend archived before 365 failed");
+  const whilePaused = resultOf(legend({ archived: true, start_date: null, archived_at: new Date(at(120)) }));
+  assert.equal(whilePaused.text, "Failed: archived while paused");
+  assert.equal(whilePaused.tone, "failed");
+  assert.equal(resultOf(legend({ archived: true, archived_at: new Date(at(369)) })).tone, "succeeded");
+  const stopped = resultOf(infinite({ stopped_at: new Date(at(640)) }));
+  assert.equal(stopped.text, "Stopped at 640 days");
+  assert.equal(stopped.tone, "archived", "a stopped Infinite is neither succeeded nor failed");
 });
 
 test("only a Become Legend has a journey (a Challenge fails once and ends)", () => {

@@ -127,8 +127,8 @@ export function ArchiveInfiniteDialog({
   return (
     <Modal title="Archive and Infinite?" onClose={onCancel}>
       <Lead>
-        The Legend moves to the archive. A new Infinite card keeps counting from day {day}. It has no failed, no emails,
-        no notes. You can only stop it, for good.
+        The Legend moves to the archive. A new Infinite card keeps counting from day {day}. It has no failed and no
+        notes, and it emails me once a year. I can only stop it, for good.
       </Lead>
       <Note label="Closing note" value={reason} onChange={setReason} max={LIMITS.closingNote} placeholder="What did this Legend give me?" />
       <NameConfirm name={name} typed={typed} onChange={setTyped} />
@@ -193,7 +193,7 @@ export function StopDialog({
 }) {
   return (
     <Modal title="Stop it for good?" onClose={onCancel}>
-      <Lead>The count freezes at day {day} and the card locks. It can&apos;t be restarted.</Lead>
+      <Lead>The count freezes at day {day} and it moves to the archive. It can&apos;t be restarted.</Lead>
       <ErrorLine text={error} />
       <Buttons onCancel={onCancel} onConfirm={onConfirm} confirm="Stop" working="Stopping…" busy={busy} tone="danger" />
     </Modal>

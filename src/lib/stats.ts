@@ -1,5 +1,5 @@
 import { daysOf, kindOf, reachedCap, type Kind } from "./streak";
-import { TIERS, getTier } from "./tiers";
+import { FAILED_PAINT, SUCCEEDED_PAINT, TIERS, getTier } from "./tiers";
 import { WEEKDAYS_LONG, partsOf } from "./zone";
 
 /** Everything on the Stats screen is worked out here, from the streakments
@@ -23,7 +23,6 @@ export interface StatStreak {
 export interface StatFail {
   streak_id: string;
   streak_reached: number;
-  run_start: string;
   failed_at: string;
 }
 
@@ -84,20 +83,26 @@ export function longestRun(streaks: StatStreak[], nowMs: number): Longest | null
 }
 
 export interface Overview {
-  /** Every fail, ever (the same counter each card keeps). */
-  failed: number;
-  /** Started, not counting Infinite ones. */
+  /** Started, not counting Infinite ones. Alive, paused, failed and succeeded
+   *  add up to it exactly: every streakment is one of the four. */
   started: number;
+  /** Running, not yet at its goal / 365. */
   alive: number;
+  /** A Legend waiting for Begin. */
   paused: number;
-  archived: number;
-  /** Challenges and Legends that reached their goal / 365, archived or not. */
+  /** Ended without reaching its goal / 365: a failed Challenge, or a Legend
+   *  archived early. The same cards the Archive's Failed pill shows. */
+  failed: number;
+  /** Reached its goal / 365, archived or not. */
   succeeded: number;
+  /** In the archive: every failed one, and the succeeded ones put there. */
+  archived: number;
+  /** Every Failed ever (a Legend can fail many times and still be running). */
+  fails: number;
   challengesSucceeded: number;
   challengesFailed: number;
-  legendsReached: number;
+  legendsSucceeded: number;
   infiniteRunning: number;
-  infiniteStopped: number;
   longest: Longest | null;
 }
 
@@ -109,23 +114,78 @@ export function overview(streaks: StatStreak[], nowMs: number): Overview {
   const live = own.filter((s) => !s.archived);
   const paused = live.filter((s) => !s.start_date).length;
   const alive = live.filter((s) => s.start_date && !reachedCap(s, nowMs)).length;
+  // Archived before its goal / 365 is a failure, whichever layer it was.
+  const failed = own.filter((s) => s.archived && !reachedCap(s, nowMs));
 
   const challenges = own.filter((s) => kindOf(s) === "challenge");
 
   return {
-    failed: streaks.reduce((n, s) => n + s.fail_count, 0),
     started: own.length,
     alive,
     paused,
-    archived: own.length - live.length,
+    failed: failed.length,
     succeeded: done.length,
+    archived: own.length - live.length,
+    fails: streaks.reduce((n, s) => n + s.fail_count, 0),
     challengesSucceeded: challenges.filter((s) => reachedCap(s, nowMs)).length,
-    // A challenge fails by being archived before its goal.
-    challengesFailed: challenges.filter((s) => s.archived && !reachedCap(s, nowMs)).length,
-    legendsReached: done.filter((s) => kindOf(s) === "legend").length,
+    challengesFailed: failed.filter((s) => kindOf(s) === "challenge").length,
+    legendsSucceeded: done.filter((s) => kindOf(s) === "legend").length,
     infiniteRunning: infinite.filter((s) => !s.stopped_at).length,
-    infiniteStopped: infinite.filter((s) => !!s.stopped_at).length,
     longest: longestRun(streaks, nowMs),
+  };
+}
+
+export type StandingKey = "alive" | "paused" | "failed" | "succeeded" | "archived";
+
+export interface StandingPart {
+  key: StandingKey;
+  label: string;
+  count: number;
+  /** 0 to 1 of all streakments. */
+  share: number;
+  /** The solid colour (numbers, dots). */
+  color: string;
+  /** The fill for its piece of the bar. */
+  fill: string;
+}
+
+export interface Standing {
+  total: number;
+  /** The five numbers in the order the card shows them. */
+  parts: StandingPart[];
+  /** The four that add up to `total`, in bar order. Archived is not one of
+   *  them: it is a share of the same total, drawn as its own thin track. */
+  bar: StandingPart[];
+}
+
+const STANDING_STYLE: Record<StandingKey, { label: string; color: string; fill: string }> = {
+  alive: { label: "alive", color: "#FF6B35", fill: "linear-gradient(90deg, #FF6B35, #FFA060)" },
+  paused: { label: "paused", color: "#CFC4B2", fill: "linear-gradient(90deg, #B9AE9C, #E4DACB)" },
+  failed: { label: "failed", color: FAILED_PAINT.solid, fill: FAILED_PAINT.css },
+  succeeded: { label: "succeeded", color: SUCCEEDED_PAINT.solid, fill: SUCCEEDED_PAINT.css },
+  archived: { label: "archived", color: "#857869", fill: "#857869" },
+};
+
+/** Where the streakments stand, as numbers and as a bar. Every width comes
+ *  from the counts; nothing here is a guess. */
+export function standing(o: Overview): Standing {
+  const counts: Record<StandingKey, number> = {
+    alive: o.alive,
+    paused: o.paused,
+    failed: o.failed,
+    succeeded: o.succeeded,
+    archived: o.archived,
+  };
+  const part = (key: StandingKey): StandingPart => ({
+    key,
+    ...STANDING_STYLE[key],
+    count: counts[key],
+    share: o.started > 0 ? counts[key] / o.started : 0,
+  });
+  return {
+    total: o.started,
+    parts: (["alive", "paused", "failed", "succeeded", "archived"] as const).map(part),
+    bar: (["alive", "paused", "failed", "succeeded"] as const).map(part),
   };
 }
 

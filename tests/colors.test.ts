@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { FOIL_PAINT, GOLD, LEGEND_TIER, NEUTRAL_PAINT, TIERS, ZERO_STATE, getTier, nextTier, tierIndex } from "../src/lib/tiers";
+import { CHALLENGE_PAINT, FAILED_PAINT, FOIL_PAINT, GOLD, INFINITE_PAINT, LEGEND_TIER, NEUTRAL_PAINT, SUCCEEDED_PAINT, TIERS, ZERO_STATE, getTier, nextTier, tierIndex } from "../src/lib/tiers";
 import { contrast, deltaE, hue } from "./helpers";
 
 const CARD = "#1C1815";
@@ -67,4 +67,28 @@ test("neighbouring milestones are clearly different (OKLab distance)", () => {
     }
   }
   assert.ok(closest.d >= 0.08, `closest pair ${closest.pair}: ${closest.d.toFixed(3)}`);
+});
+
+test("Infinite, Succeeded and Failed each have a colour of their own", () => {
+  const own = [
+    ["Infinite", INFINITE_PAINT],
+    ["Succeeded", SUCCEEDED_PAINT],
+    ["Failed", FAILED_PAINT],
+    ["Accept Challenge", CHALLENGE_PAINT],
+  ] as const;
+  for (const [name, p] of own) {
+    assert.ok(contrast(p.solid, CARD) >= 4.5, `${name} reads on the card: ${contrast(p.solid, CARD).toFixed(2)}`);
+    assert.ok(contrast(p.solid, APP) >= 4.5, `${name} reads on the app`);
+    assert.equal(p.foil, false, `${name} is not a foil: only the Legend is`);
+    assert.ok(p.css.includes(p.from) && p.css.includes(p.to));
+  }
+  // Infinite is the one colour no milestone, outcome or state uses: far from every one of them.
+  const others = [...TIERS.map((t) => t.solid), ZERO_STATE.solid, FOIL_PAINT.solid, SUCCEEDED_PAINT.solid, FAILED_PAINT.solid, CHALLENGE_PAINT.solid, GOLD, "#FF6B35", "#CFC4B2"];
+  for (const o of others) assert.ok(deltaE(INFINITE_PAINT.solid, o) >= 0.12, `Infinite vs ${o}: ${deltaE(INFINITE_PAINT.solid, o).toFixed(3)}`);
+  // Succeeded is green and Failed is red, whatever else is near them.
+  const h = (c: string) => hue(c);
+  assert.ok(h(SUCCEEDED_PAINT.solid) > 120 && h(SUCCEEDED_PAINT.solid) < 160, "green");
+  assert.ok(h(FAILED_PAINT.solid) < 10 || h(FAILED_PAINT.solid) > 350, "red");
+  assert.ok(deltaE(SUCCEEDED_PAINT.solid, FAILED_PAINT.solid) >= 0.3, "never mistaken for each other");
+  assert.ok(deltaE(INFINITE_PAINT.solid, FAILED_PAINT.solid) >= 0.12);
 });

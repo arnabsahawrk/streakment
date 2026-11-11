@@ -131,8 +131,9 @@ create table if not exists email_log (
   id        uuid primary key default gen_random_uuid(),
   streak_id uuid references streaks(id) on delete cascade,
   kind      text not null,                -- 'created' | 'milestone' | 'challenge_complete'
-  -- The day crossed (a Legend's later runs add "-r" and the run number)
-  -- or the challenge length.
+  -- The day crossed (a Legend's later runs add "-r" and the run number), the
+  -- challenge length, or "y2", "y3", ... for an Infinite's yearly mark (which
+  -- is logged as a 'milestone').
   marker    text not null,
   sent_at   timestamptz not null default now(),
 

@@ -9,6 +9,8 @@ import {
   endOf,
   isSucceeded,
   isPaused,
+  isInArchive,
+  isOnDashboard,
   isStopped,
   kindOf,
   reachedCap,
@@ -128,4 +130,23 @@ test("success moment is start plus the cap; none for infinite or paused", () => 
   assert.equal(succeededAtMs(legend()), T0 + 365 * DAY_MS);
   assert.equal(succeededAtMs(infinite()), null);
   assert.equal(succeededAtMs(legend({ start_date: null })), null);
+});
+
+test("where a row lives: a stopped Infinite leaves the dashboard for the archive", () => {
+  assert.equal(isOnDashboard(legend()), true);
+  assert.equal(isOnDashboard(challenge(7)), true);
+  assert.equal(isOnDashboard(infinite()), true, "a counting Infinite is on the dashboard");
+  assert.equal(isInArchive(infinite()), false);
+
+  const stopped = infinite({ stopped_at: new Date(at(400)) });
+  assert.equal(isOnDashboard(stopped), false);
+  assert.equal(isInArchive(stopped), true, "a stopped Infinite is in the archive, like anything that ended");
+
+  const archived = legend({ archived: true, archived_at: new Date(at(120)) });
+  assert.equal(isOnDashboard(archived), false);
+  assert.equal(isInArchive(archived), true);
+  // Never both, never neither.
+  for (const row of [legend(), challenge(7), infinite(), stopped, archived, legend({ start_date: null })]) {
+    assert.notEqual(isOnDashboard(row), isInArchive(row));
+  }
 });

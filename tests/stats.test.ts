@@ -9,6 +9,7 @@ import {
   failPattern,
   longestRun,
   overview,
+  standing,
   tierShelf,
   type StatFail,
   type StatStreak,
@@ -51,14 +52,14 @@ const streaks = [c1, c2, c3, l1, l2, l3, l4, i1, i2];
 const fail = (streak: StatStreak, reached: number, failedAt: number): StatFail => ({
   streak_id: streak.id,
   streak_reached: reached,
-  run_start: iso(failedAt - reached * DAY_MS),
   failed_at: iso(failedAt),
 });
 const fails = [fail(c2, 8, ago(50) + 8 * DAY_MS), fail(l2, 5, ago(90)), fail(l2, 40, ago(60)), fail(l4, 12, ago(5))];
 
 test("overview counts every layer and ending", () => {
   const o = overview(streaks, NOW);
-  assert.equal(o.failed, 4, "all fails, ever");
+  assert.equal(o.fails, 4, "every Failed ever, a Legend's restarts included");
+  assert.equal(o.failed, 1, "streakments that ended failed: only c2");
   assert.equal(o.started, 7, "started does not count Infinite rows");
   assert.equal(o.archived, 3);
   assert.equal(o.paused, 1);
@@ -66,9 +67,48 @@ test("overview counts every layer and ending", () => {
   assert.equal(o.succeeded, 4, "c1, c3, l1, l3 reached their goal / 365 (archived or not)");
   assert.equal(o.challengesSucceeded, 2);
   assert.equal(o.challengesFailed, 1);
-  assert.equal(o.legendsReached, 2);
+  assert.equal(o.legendsSucceeded, 2);
   assert.equal(o.infiniteRunning, 1);
-  assert.equal(o.infiniteStopped, 1);
+  assert.equal("infiniteStopped" in o, false, "a stopped Infinite is not counted on the Path");
+});
+
+test("alive, paused, failed and succeeded always add up to the streakments started", () => {
+  const sets = [streaks, [c1], [l4], [c2], [], [l2, l4, c2, c3]];
+  for (const set of sets) {
+    const o = overview(set, NOW);
+    assert.equal(o.alive + o.paused + o.failed + o.succeeded, o.started);
+  }
+});
+
+test("a Legend archived early failed, so it is a failed streakment, like a failed Challenge", () => {
+  const early = s({ type: "legend", name: "archived at 120", start_date: iso(ago(300)), archived: true, archived_at: iso(ago(300) + 120 * DAY_MS), max_streak: 120 });
+  const whilePaused = s({ type: "legend", name: "archived while paused", start_date: null, archived: true, archived_at: iso(ago(30)), max_streak: 20 });
+  const o = overview([early, whilePaused, c2], NOW);
+  assert.equal(o.failed, 3);
+  assert.equal(o.archived, 3);
+  assert.equal(o.succeeded, 0);
+  assert.equal(o.challengesFailed, 1, "only the Challenge counts as a failed Challenge");
+  assert.equal(o.alive + o.paused + o.failed + o.succeeded, o.started);
+});
+
+test("standing: five numbers in the card's order, and a bar that is exact", () => {
+  const st = standing(overview(streaks, NOW));
+  assert.deepEqual(st.parts.map((p) => p.key), ["alive", "paused", "failed", "succeeded", "archived"]);
+  assert.deepEqual(st.parts.map((p) => p.count), [1, 1, 1, 4, 3]);
+  assert.equal(st.total, 7);
+  assert.deepEqual(st.bar.map((p) => p.key), ["alive", "paused", "failed", "succeeded"], "archived is not part of the bar");
+  assert.equal(st.bar.reduce((sum, p) => sum + p.count, 0), st.total, "the bar adds up to every streakment");
+  assert.ok(Math.abs(st.bar.reduce((sum, p) => sum + p.share, 0) - 1) < 1e-9);
+  assert.ok(Math.abs(st.parts[4].share - 3 / 7) < 1e-9, "archived is a share of the same total");
+  assert.equal(new Set(st.parts.map((p) => p.color)).size, 5, "every number has its own colour");
+  assert.equal(st.parts.find((p) => p.key === "succeeded")?.color, "#3DD16B", "succeeded is green");
+  assert.equal(st.parts.find((p) => p.key === "failed")?.color, "#FF4D4D", "failed is red");
+});
+
+test("standing with nothing started is all zeros and never divides by zero", () => {
+  const st = standing(overview([], NOW));
+  assert.equal(st.total, 0);
+  assert.ok(st.parts.every((p) => p.count === 0 && p.share === 0));
 });
 
 test("longest run: a challenge first, 365 after a Legend, then the Infinite count", () => {
@@ -131,7 +171,7 @@ test("failed most: ranked, top five", () => {
 });
 
 // ---- When I failed: weekday x time of day (2026-10-04 is a Sunday)
-const f = (iso8601: string): StatFail => ({ streak_id: "x", streak_reached: 3, run_start: iso8601, failed_at: iso8601 });
+const f = (iso8601: string): StatFail => ({ streak_id: "x", streak_reached: 3, failed_at: iso8601 });
 
 test("fail grid: Mon to Sun rows, Night/Morning/Afternoon/Evening columns", () => {
   const p = failPattern([f("2026-10-04T19:00:00Z"), f("2026-10-04T20:30:00Z"), f("2026-10-04T18:00:00Z"), f("2026-10-05T08:00:00Z")], "UTC");

@@ -9,8 +9,8 @@ import {
   type RuleRow,
 } from "./streak";
 import {
-  FOIL_PAINT,
   GOLD,
+  INFINITE_PAINT,
   LEGEND_TIER,
   NEUTRAL,
   NEUTRAL_PAINT,
@@ -69,7 +69,7 @@ export interface StreakView {
   badge: string | null;
   /** A Legend's best run (never more than 365). */
   best: number | null;
-  /** The foil may shimmer, but not once stopped. */
+  /** Only the Legend foil shimmers. */
   shimmer: boolean;
 
   canRename: boolean;
@@ -128,7 +128,7 @@ export function viewOf(
     goalDays: kind === "challenge" ? cap : null,
   };
 
-  // ---- Infinite: a big count in the foil. Nothing else.
+  // ---- Infinite: a big count in its own colour. Nothing else.
   if (kind === "infinite") {
     return {
       ...common,
@@ -139,14 +139,15 @@ export function viewOf(
       upNext: null,
       daysToNext: null,
       daysToGo: null,
-      paint: FOIL_PAINT,
-      color: FOIL_PAINT.solid,
+      paint: INFINITE_PAINT,
+      color: INFINITE_PAINT.solid,
       line: stopped ? "Stopped" : "Infinite",
       caption: dayWord(days).toUpperCase(),
       detail: "",
       badge: stopped ? "Stopped" : null,
       best: null,
-      shimmer: !stopped,
+      // Only the Legend foil shimmers; Infinite has its own light instead.
+      shimmer: false,
       ...NO_ACTIONS,
       canStop: !stopped,
     };
@@ -273,6 +274,7 @@ export function resultOf(s: ViewRow): Result {
       : { tone: "failed", text: `Failed: ${fmtNum(days)} of ${fmtNum(goal)} ${dayWord(goal)}` };
   }
   if (reachedCap(s)) return { tone: "succeeded", text: "Succeeded: 365 of 365 days" };
-  if (!s.start_date) return { tone: "archived", text: "Archived while paused" };
-  return { tone: "archived", text: `Archived at ${fmtNum(days)} ${dayWord(days)}` };
+  // A Legend ended before 365 days failed, however it ended.
+  if (!s.start_date) return { tone: "failed", text: "Failed: archived while paused" };
+  return { tone: "failed", text: `Failed: ${fmtNum(days)} of 365 days` };
 }

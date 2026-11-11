@@ -98,3 +98,14 @@ export function isStopped(row: RuleRow): boolean {
 export function isPaused(row: RuleRow): boolean {
   return kindOf(row) === "legend" && !row.archived && row.start_date == null;
 }
+
+/** On the home screen: not archived, and not an Infinite that was stopped (a
+ *  stopped Infinite leaves for the archive, like everything else that ended). */
+export function isOnDashboard(row: RuleRow): boolean {
+  return !row.archived && !row.stopped_at;
+}
+
+/** In the archive: archived, or an Infinite that was stopped. */
+export function isInArchive(row: RuleRow): boolean {
+  return !!row.archived || !!row.stopped_at;
+}

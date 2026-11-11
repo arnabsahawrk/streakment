@@ -1,5 +1,5 @@
 import { daysOf, kindOf, reachedCap, type Kind } from "./streak";
-import { FOIL_PAINT, getTier, makePaint, type Paint } from "./tiers";
+import { CHALLENGE_PAINT, FAILED_PAINT, FOIL_PAINT, INFINITE_PAINT, NEUTRAL_PAINT, SUCCEEDED_PAINT, getTier, type Paint } from "./tiers";
 import type { Streak } from "./types";
 
 /** Everything the Archive screen decides about its list: what each card
@@ -7,27 +7,25 @@ import type { Streak } from "./types";
  *  the screen only draws it. It always opens on All, newest first. */
 
 export type ArchiveType = "all" | Kind;
-export type ArchiveOutcome = "any" | "succeeded" | "failed" | "early" | "infinite";
-export type ArchiveSort =
-  | "recent"
-  | "oldest"
-  | "longest"
-  | "shortest"
-  | "name"
-  | "succeededFirst"
-  | "failedFirst"
-  | "goalLong"
-  | "goalShort"
-  | "milestone"
-  | "mostFailed";
+/** The outcome pills. With none picked there is no outcome filter at all. */
+export type ArchiveOutcome = "succeeded" | "failed" | "infinite";
+export type ArchiveSort = "recent" | "oldest" | "longest" | "shortest" | "mostFailed";
 
 export interface ArchivePrefs {
   type: ArchiveType;
   sort: ArchiveSort;
-  outcome: ArchiveOutcome;
+  outcome: ArchiveOutcome | null;
 }
 
-export const DEFAULT_PREFS: ArchivePrefs = { type: "all", sort: "recent", outcome: "any" };
+export const DEFAULT_PREFS: ArchivePrefs = { type: "all", sort: "recent", outcome: null };
+
+/** Cards drawn at a time. More come with "Show more", which only exists once
+ *  the list is longer than this. */
+export const ARCHIVE_PAGE = 20;
+
+/** The filter, sort and search bar only appears once there is enough in the
+ *  archive to need it. */
+export const CONTROLS_FROM = 6;
 
 export const TYPE_OPTIONS: { key: ArchiveType; label: string }[] = [
   { key: "all", label: "All" },
@@ -37,32 +35,33 @@ export const TYPE_OPTIONS: { key: ArchiveType; label: string }[] = [
 ];
 
 export const OUTCOME_LABELS: Record<ArchiveOutcome, string> = {
-  any: "Any outcome",
   succeeded: "Succeeded",
   failed: "Failed",
-  early: "Archived early",
-  infinite: "Continued as Infinite",
+  infinite: "Infinite",
+};
+
+/** Each pill wears the colour of what it says. */
+export const OUTCOME_PAINTS: Record<ArchiveOutcome, Paint> = {
+  succeeded: SUCCEEDED_PAINT,
+  failed: FAILED_PAINT,
+  infinite: INFINITE_PAINT,
 };
 
 export const SORT_LABELS: Record<ArchiveSort, string> = {
-  recent: "Newest first",
-  oldest: "Oldest first",
-  longest: "Longest run",
-  shortest: "Shortest run",
-  name: "Name A to Z",
-  succeededFirst: "Succeeded first",
-  failedFirst: "Failed first",
-  goalLong: "Longest goal",
-  goalShort: "Shortest goal",
-  milestone: "Highest milestone",
+  recent: "Newest",
+  oldest: "Oldest",
+  longest: "Longest",
+  shortest: "Shortest",
   mostFailed: "Most failed",
 };
 
+const BASIC_SORTS: ArchiveSort[] = ["recent", "oldest", "longest", "shortest"];
+
 const SORTS_FOR: Record<ArchiveType, ArchiveSort[]> = {
-  all: ["recent", "oldest", "longest", "shortest", "name"],
-  challenge: ["recent", "oldest", "succeededFirst", "failedFirst", "longest", "shortest", "goalLong", "goalShort", "name"],
-  legend: ["recent", "oldest", "milestone", "longest", "shortest", "mostFailed", "name"],
-  infinite: ["recent", "oldest", "longest", "shortest", "name"],
+  all: BASIC_SORTS,
+  challenge: BASIC_SORTS,
+  legend: [...BASIC_SORTS, "mostFailed"],
+  infinite: BASIC_SORTS,
 };
 
 /** The sort choices that make sense for what is being looked at. */
@@ -70,17 +69,16 @@ export function sortOptionsFor(type: ArchiveType): { key: ArchiveSort; label: st
   return SORTS_FOR[type].map((key) => ({ key, label: SORT_LABELS[key] }));
 }
 
-/** The outcome chips that make sense for what is being looked at. */
+/** The outcome pills that make sense for what is being looked at. A stopped
+ *  Infinite has no outcome to choose between, so it has none. */
 export function outcomeOptionsFor(type: ArchiveType): ArchiveOutcome[] {
   switch (type) {
     case "challenge":
-      return ["any", "succeeded", "failed"];
-    case "legend":
-      return ["any", "succeeded", "early", "infinite"];
+      return ["succeeded", "failed"];
     case "infinite":
-      return ["any"];
+      return [];
     default:
-      return ["any", "succeeded", "failed", "early", "infinite"];
+      return ["succeeded", "failed", "infinite"];
   }
 }
 
@@ -89,32 +87,45 @@ export function normalizePrefs(p: ArchivePrefs): ArchivePrefs {
   return {
     type: p.type,
     sort: SORTS_FOR[p.type].includes(p.sort) ? p.sort : "recent",
-    outcome: outcomeOptionsFor(p.type).includes(p.outcome) ? p.outcome : "any",
+    outcome: p.outcome && outcomeOptionsFor(p.type).includes(p.outcome) ? p.outcome : null,
   };
 }
 
-export const SUCCEEDED_PAINT: Paint = makePaint("#FFC233", "#FFC233", "#FF8A3D");
-export const FAILED_PAINT: Paint = makePaint("#E5564F", "#F0877F", "#FF9A8F");
+/** The colour each layer goes by: Accept Challenge in flame orange, Become
+ *  Legend in the gold foil, Infinite in its own. */
+export const LAYER_PAINTS: Record<Kind, Paint> = {
+  challenge: CHALLENGE_PAINT,
+  legend: FOIL_PAINT,
+  infinite: INFINITE_PAINT,
+};
 
 export interface Badge {
   label: string;
   paint: Paint;
 }
 
-/** The highlight on a card, so the story reads before any text does:
+const SUCCEEDED_BADGE: Badge = { label: "Succeeded", paint: SUCCEEDED_PAINT };
+const FAILED_BADGE: Badge = { label: "Failed", paint: FAILED_PAINT };
+const INFINITE_BADGE: Badge = { label: "Infinite", paint: INFINITE_PAINT };
+
+/** The pills on a card, so the story reads before any text does. Each takes
+ *  the colour of what it names:
  *  - Accept Challenge: Succeeded or Failed.
- *  - Become Legend: Infinite if it went on as one, otherwise the highest
- *    milestone it reached (Day Zero ... Legend).
- *  - Infinite Streakment: Stopped. */
-export function badgeOf(row: Streak): Badge {
+ *  - Become Legend: the highest milestone it reached (Legend at 365), then
+ *    Succeeded or Failed (a Legend archived early failed), then Infinite if
+ *    it went on as one.
+ *  - Infinite Streakment: Infinite, then Stopped. */
+export function badgesOf(row: Streak): Badge[] {
   const kind = kindOf(row);
-  if (kind === "challenge") {
-    return reachedCap(row) ? { label: "Succeeded", paint: SUCCEEDED_PAINT } : { label: "Failed", paint: FAILED_PAINT };
-  }
-  if (kind === "infinite") return { label: "Stopped", paint: FOIL_PAINT };
-  if (row.continued_as_infinite) return { label: "Infinite", paint: FOIL_PAINT };
+  if (kind === "infinite") return [INFINITE_BADGE, { label: "Stopped", paint: NEUTRAL_PAINT }];
+
+  const outcome = reachedCap(row) ? SUCCEEDED_BADGE : FAILED_BADGE;
+  if (kind === "challenge") return [outcome];
+
   const tier = getTier(runDays(row));
-  return { label: tier.name, paint: tier };
+  const badges: Badge[] = [{ label: tier.name, paint: tier }, outcome];
+  if (row.continued_as_infinite) badges.push(INFINITE_BADGE);
+  return badges;
 }
 
 /** When it ended: archived, or (an Infinite) stopped. */
@@ -134,25 +145,24 @@ export function countByType(rows: Streak[]): Record<ArchiveType, number> {
   return out;
 }
 
-function matchesOutcome(row: Streak, outcome: ArchiveOutcome): boolean {
+function matchesOutcome(row: Streak, outcome: ArchiveOutcome | null): boolean {
+  if (!outcome) return true;
   const kind = kindOf(row);
   switch (outcome) {
-    case "any":
-      return true;
     case "succeeded":
       return kind !== "infinite" && reachedCap(row);
     case "failed":
-      return kind === "challenge" && !reachedCap(row);
-    case "early":
-      return kind === "legend" && !reachedCap(row);
+      // A failed Challenge, or a Legend archived before 365.
+      return kind !== "infinite" && !reachedCap(row);
     case "infinite":
+      // Only the Legends that went on as one: never the stopped Infinite cards.
       return kind === "legend" && !!row.continued_as_infinite;
   }
 }
 
 export interface ArchiveFilter {
   type: ArchiveType;
-  outcome: ArchiveOutcome;
+  outcome: ArchiveOutcome | null;
   query: string;
 }
 
@@ -168,18 +178,11 @@ export function filterArchive(rows: Streak[], f: ArchiveFilter): Streak[] {
 
 export function sortArchive(rows: Streak[], sort: ArchiveSort): Streak[] {
   const recent = (a: Streak, b: Streak) => endedAtMs(b) - endedAtMs(a) || a.name.localeCompare(b.name);
-  const win = (r: Streak) => (kindOf(r) !== "infinite" && reachedCap(r) ? 1 : 0);
   const by: Record<ArchiveSort, (a: Streak, b: Streak) => number> = {
     recent,
     oldest: (a, b) => endedAtMs(a) - endedAtMs(b) || a.name.localeCompare(b.name),
     longest: (a, b) => runDays(b) - runDays(a) || recent(a, b),
     shortest: (a, b) => runDays(a) - runDays(b) || recent(a, b),
-    name: (a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: "base" }) || recent(a, b),
-    succeededFirst: (a, b) => win(b) - win(a) || recent(a, b),
-    failedFirst: (a, b) => win(a) - win(b) || recent(a, b),
-    goalLong: (a, b) => (b.goal_days ?? 0) - (a.goal_days ?? 0) || recent(a, b),
-    goalShort: (a, b) => (a.goal_days ?? 0) - (b.goal_days ?? 0) || recent(a, b),
-    milestone: (a, b) => getTier(runDays(b)).min - getTier(runDays(a)).min || runDays(b) - runDays(a) || recent(a, b),
     mostFailed: (a, b) => b.fail_count - a.fail_count || recent(a, b),
   };
   return [...rows].sort(by[sort]);

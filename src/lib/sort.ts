@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from "react";
-import { daysOf, isSucceeded, isStopped, type RuleRow } from "./streak";
+import { daysOf, isSucceeded, type RuleRow } from "./streak";
 import type { Streak } from "./types";
 
 /** How the streakments are ordered. A display choice, so it lives in this
@@ -66,13 +66,10 @@ export function sortStreaks<T extends Sortable = Streak>(streaks: T[], by: SortK
   });
 }
 
-/** The Infinite view: the ones still counting first (longest first), the
- *  stopped ones after (longest first). */
+/** The Infinite view: longest count first. (A stopped Infinite is never here:
+ *  it has gone to the archive.) Ties fall back to the order they were made. */
 export function sortInfinite<T extends Sortable = Streak>(streaks: T[], nowMs: number): T[] {
-  const stopped = (s: T) => (isStopped(s) ? 1 : 0);
-  return [...streaks].sort((a, b) => {
-    const first = stopped(a) - stopped(b);
-    if (first) return first;
-    return daysOf(b, nowMs) - daysOf(a, nowMs) || Date.parse(a.created_at) - Date.parse(b.created_at);
-  });
+  return [...streaks].sort(
+    (a, b) => daysOf(b, nowMs) - daysOf(a, nowMs) || Date.parse(a.created_at) - Date.parse(b.created_at),
+  );
 }

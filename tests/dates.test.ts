@@ -9,7 +9,7 @@ import {
   partsOf,
   zoneLabel,
 } from "../src/lib/zone";
-import { PATH_LABELS, dayWord, fmtNum, formatDate, typeLabel } from "../src/lib/format";
+import { PATH_LABELS, dayWord, elapsedLabel, fmtNum, formatDate, typeLabel } from "../src/lib/format";
 
 const utc = (y: number, mo: number, d: number, h = 0, mi = 0, s = 0) => Date.UTC(y, mo - 1, d, h, mi, s);
 
@@ -80,4 +80,15 @@ test("the three layers are named, in order", () => {
   assert.equal(typeLabel("challenge"), "Accept Challenge");
   assert.equal(typeLabel("legend"), "Become Legend");
   assert.equal(typeLabel("infinite"), "Infinite Streakment");
+});
+
+test("an Infinite's age in years and days", () => {
+  assert.equal(elapsedLabel(369), "1 year · 4 days");
+  assert.equal(elapsedLabel(365), "1 year");
+  assert.equal(elapsedLabel(366), "1 year · 1 day");
+  assert.equal(elapsedLabel(730), "2 years");
+  assert.equal(elapsedLabel(1100), "3 years · 5 days");
+  assert.equal(elapsedLabel(365 * 1500), "1,500 years");
+  assert.equal(elapsedLabel(200), "", "nothing to say under a year");
+  assert.equal(elapsedLabel(0), "");
 });

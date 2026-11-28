@@ -3,7 +3,7 @@
 import { LIMITS } from "@/lib/limits";
 import { useState } from "react";
 import CharCount from "./CharCount";
-import { Buttons, ErrorLine, FIELD, LABEL, Lead, NameConfirm, Note } from "./DialogParts";
+import { Buttons, ErrorLine, FIELD, LABEL, Lead, Note } from "./DialogParts";
 import Modal from "./Modal";
 
 /** The dialogs a card opens: Failed, Finish and Archive, Archive and Infinite,
@@ -32,9 +32,17 @@ export function FailLegendDialog({
         {day >= 1 ? `Day ${day} ends here. ` : "It hasn't reached a full day, so this won't count as a fail. "}
         It goes back to the beginning and waits, paused, until I tap Begin. Never miss twice.
       </Lead>
-      <Note label="What happened? (optional)" value={note} onChange={setNote} max={LIMITS.failNote} placeholder="Only I read this. Be honest." />
+      <Note label="What happened?" value={note} onChange={setNote} max={LIMITS.failNote} placeholder="Only I read this. Be honest." />
       <ErrorLine text={error} />
-      <Buttons onCancel={onCancel} onConfirm={() => onConfirm(note.trim())} confirm="Failed" working="Saving…" busy={busy} tone="danger" />
+      <Buttons
+        onCancel={onCancel}
+        onConfirm={() => onConfirm(note.trim())}
+        confirm="Failed"
+        working="Saving…"
+        busy={busy}
+        disabled={!note.trim()}
+        tone="danger"
+      />
     </Modal>
   );
 }
@@ -72,25 +80,21 @@ export function FailChallengeDialog({
 
 /** Finish and Archive: a succeeded Challenge or Legend. */
 export function FinishDialog({
-  name,
   busy,
   error,
   onCancel,
   onConfirm,
 }: {
-  name: string;
   busy: boolean;
   error: string | null;
   onCancel: () => void;
   onConfirm: (reason: string) => void;
 }) {
-  const [typed, setTyped] = useState("");
   const [reason, setReason] = useState("");
   return (
     <Modal title="Finish and Archive?" onClose={onCancel}>
       <Lead>It moves to the archive with its history. This can&apos;t be undone.</Lead>
       <Note label="Closing note" value={reason} onChange={setReason} max={LIMITS.closingNote} placeholder="How did it end? What do I keep from it?" />
-      <NameConfirm name={name} typed={typed} onChange={setTyped} />
       <ErrorLine text={error} />
       <Buttons
         onCancel={onCancel}
@@ -98,7 +102,7 @@ export function FinishDialog({
         confirm="Finish and Archive"
         working="Archiving…"
         busy={busy}
-        disabled={typed.trim() !== name || !reason.trim()}
+        disabled={!reason.trim()}
         tone="gold"
       />
     </Modal>
@@ -107,14 +111,12 @@ export function FinishDialog({
 
 /** Archive and Infinite: a succeeded Legend only. */
 export function ArchiveInfiniteDialog({
-  name,
   day,
   busy,
   error,
   onCancel,
   onConfirm,
 }: {
-  name: string;
   /** The real number of days since it began (it can be more than 365). */
   day: number;
   busy: boolean;
@@ -122,7 +124,6 @@ export function ArchiveInfiniteDialog({
   onCancel: () => void;
   onConfirm: (reason: string) => void;
 }) {
-  const [typed, setTyped] = useState("");
   const [reason, setReason] = useState("");
   return (
     <Modal title="Archive and Infinite?" onClose={onCancel}>
@@ -131,7 +132,6 @@ export function ArchiveInfiniteDialog({
         notes, and it emails me once a year. I can only stop it, for good.
       </Lead>
       <Note label="Closing note" value={reason} onChange={setReason} max={LIMITS.closingNote} placeholder="What did this Legend give me?" />
-      <NameConfirm name={name} typed={typed} onChange={setTyped} />
       <ErrorLine text={error} />
       <Buttons
         onCancel={onCancel}
@@ -139,7 +139,7 @@ export function ArchiveInfiniteDialog({
         confirm="Archive and Infinite"
         working="Archiving…"
         busy={busy}
-        disabled={typed.trim() !== name || !reason.trim()}
+        disabled={!reason.trim()}
         tone="gold"
       />
     </Modal>

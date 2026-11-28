@@ -4,20 +4,22 @@ import { now, useDisplay } from "@/lib/clock";
 import { dayWord, fmtNum } from "@/lib/format";
 import { reducedMotion } from "@/lib/motion";
 import { LAYER_PAINTS } from "@/lib/archive";
-import { BLOCKS, BLOCK_HOURS, GRID_DAYS, buildStats, standing, type StatFail, type StatStreak } from "@/lib/stats";
+import type { RecordFail } from "@/lib/clean";
+import { BLOCKS, BLOCK_HOURS, GRID_DAYS, buildStats, standing, type StatStreak } from "@/lib/stats";
 import { get } from "@/lib/request";
 import { CACHE_MS, statsCache } from "@/lib/cache";
 import { FAILED_PAINT, GOLD, INFINITE_PAINT, SUCCEEDED_PAINT, TIERS, getTier, type Paint } from "@/lib/tiers";
 import { Flame, Swords } from "lucide-react";
 import { animate } from "motion/react";
 import { Fragment, useEffect, useId, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import CleanStreakCard from "./CleanStreakCard";
 import InfiniteMark from "./InfiniteMark";
 import Loading from "./Loading";
 import Modal from "./Modal";
 
 interface Data {
   streaks: StatStreak[];
-  fails: StatFail[];
+  fails: RecordFail[];
 }
 
 /** One read, kept for 60 seconds in memory and dropped on any change (see
@@ -162,7 +164,7 @@ export default function StatsSheet({ onClose }: { onClose: () => void }) {
         </button>
       </div>
     );
-  } else if (!model) {
+  } else if (!model || !data) {
     body = <Loading label="Counting" />;
   } else {
     const o = model.overview;
@@ -263,6 +265,10 @@ export default function StatsSheet({ onClose }: { onClose: () => void }) {
             ))}
           </div>
         </div>
+
+        {/* 1b. Still standing: days without a Failed, my best, and the success rate. It
+               ticks on its own, so the rest of this screen never redraws with it. */}
+        <CleanStreakCard streaks={data.streaks} fails={data.fails} />
 
         {/* 2. The path. */}
         <Section i={2} title="The path">

@@ -83,16 +83,6 @@ export function Note({
   );
 }
 
-export function NameConfirm({ name, typed, onChange }: { name: string; typed: string; onChange: (v: string) => void }) {
-  return (
-    <>
-      <label className={`${LABEL} mt-4`}>Type the name to confirm</label>
-      <p className="mb-2 break-words font-mono text-sm text-paper">{name}</p>
-      <input value={typed} onChange={(e) => onChange(e.target.value)} placeholder="Type it exactly" className={FIELD} />
-    </>
-  );
-}
-
 export const ErrorLine = ({ text }: { text?: string | null }) =>
   text ? (
     <p role="alert" className="mt-3 text-xs text-red-400">

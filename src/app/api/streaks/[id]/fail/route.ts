@@ -10,8 +10,9 @@ import { failure, isId, locked, refusal, serverError } from "@/lib/api";
  *  then find nothing left to do):
  *
  *  - Become Legend, running: goes back to the beginning and waits, paused,
- *    until Begin. If the run lasted at least a day it counts (fail_count + 1)
- *    and is logged; a run under a day is just an accidental start.
+ *    until Begin. A note ("What happened?") is required. If the run lasted at
+ *    least a day it counts (fail_count + 1) and is logged; a run under a day
+ *    is just an accidental start.
  *  - Accept Challenge, running: do or die. Counts, is logged, and goes
  *    straight to the archive with the closing note (required). No restart.
  *  - Succeeded, paused, archived or Infinite: refused. */
@@ -56,7 +57,8 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
         select * from upd
       `;
     } else if (cur.type === "legend") {
-      const note = clamp(body?.note, LIMITS.failNote) || null;
+      const note = clamp(body?.note, LIMITS.failNote);
+      if (!note) return failure("Write what happened. A note is required.", 400);
 
       [row] = await sql`
         with cur as (

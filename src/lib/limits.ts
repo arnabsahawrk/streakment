@@ -7,7 +7,7 @@ export const LIMITS = {
   /** Closing note: Finish and Archive, Archive and Infinite, archive early,
    *  and the note a failed Challenge must leave. */
   closingNote: 300,
-  /** The optional "What happened?" when a Legend fails. */
+  /** The required "What happened?" when a Legend fails. */
   failNote: 200,
 } as const;
 

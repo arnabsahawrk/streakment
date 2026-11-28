@@ -20,8 +20,8 @@ not indexed by search engines.
    Commit (3), Control (7), Discipline (15), Consistent (21), Thrive (30),
    Strong (60), Dedicated (90), Master (180), Legend (365). It counts to 365
    and stops. *Failed* sends it back to the beginning, **paused until I tap
-   Begin**, and each fail is counted and kept in its journey. A Failed under
-   one day isn't counted. A Legend can still be archived early, with a
+   Begin**, and each fail is counted and kept in its journey. Every Failed needs
+   a note ("What happened?"). A Failed under one day isn't counted. A Legend can still be archived early, with a
    closing note.
 3. **Infinite Streakment.** Made only by **Archive and Infinite** on a Legend
    that has succeeded, and it keeps counting from the real day (convert on
@@ -56,6 +56,30 @@ filter, sort and search bar appears only once there are six or more cards; the
 list is read once and kept for a minute, so reopening it costs no database
 read. The home screen pages the same way (it only ever matters if a pile of
 succeeded cards is left unarchived), and so does a Legend's list of fails.
+
+## Still standing
+
+A card at the top of **Stats** (below the streakment count, above the path)
+that tracks how long I have gone without a **Failed**, with my best stretch and
+the success rate. It is worked out from the streakments and the failed history
+the app already stores, so it needs no schema change (`src/lib/clean.ts`,
+tested in `tests/clean.test.ts`).
+
+- **A Failed** is a failed Challenge, a Legend that failed and went back to the
+  beginning (a run under a day isn't one), a Legend archived early while it was
+  running for a day or more, or an Infinite that was stopped. A Legend archived
+  while paused is not a new Failed: its Failed was counted when it happened.
+- **The count** runs only while a streakment is really running. Where several
+  run together the time counts once. It is whole 24-hour blocks of that running
+  time since the last Failed, and a Failed sends it back to 0. With nothing
+  running (a new app, a paused Legend, everything archived) the count is
+  **held**: not lost, not growing, and it picks up when something runs again.
+- **Best** is the longest stretch there has been. The dial is ten capsules, one
+  per milestone, in the milestone colours, with my best marked on it.
+- **The success rate** is shown as percentages only, to a tenth, and the two
+  always add up to exactly 100. A success is a Challenge that reached its goal,
+  each Legend milestone reached (once for every run that reached it) and each
+  Legend that went on as an Infinite. A Failed is any of the four above.
 
 ## Emails
 
@@ -111,7 +135,7 @@ Locally: `npm ci`, then `npm run dev`.
 ## Checks
 
 `npm test` (unit tests: rules, view model, sorting, stats, quotes, dates,
-colours, emails), `npm run typecheck`, `npm run lint`, `npm run build`.
+colours, emails, the Still standing card), `npm run typecheck`, `npm run lint`, `npm run build`.
 
 ## Notes
 

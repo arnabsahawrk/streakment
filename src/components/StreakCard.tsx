@@ -329,7 +329,6 @@ function StreakCard({
         {dialog === "finish" && (
           <FinishDialog
             key="finish"
-            name={streak.name}
             busy={busy === "archive"}
             error={err}
             onCancel={() => setDialog(null)}
@@ -339,7 +338,6 @@ function StreakCard({
         {dialog === "infinite" && (
           <ArchiveInfiniteDialog
             key="infinite"
-            name={streak.name}
             day={realDays}
             busy={busy === "archive"}
             error={err}

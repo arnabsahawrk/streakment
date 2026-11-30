@@ -1,5 +1,6 @@
 "use client";
 
+import { celebrate, useVisitConfetti } from "@/lib/celebrate";
 import { useDayClock, useDisplay } from "@/lib/clock";
 import { viewOf } from "@/lib/progress";
 import { send } from "@/lib/request";
@@ -57,9 +58,15 @@ function StreakCard({
    *  well past it; "Archive and Infinite" continues from the real number. */
   const realDays = currentStreakDays(streak.start_date, clockNow);
 
-  // Confetti, only when the count goes UP while this card is on screen and
-  // lands on a milestone or the goal, or when it becomes succeeded. Never on
-  // page load: what was already true when the card appeared is not news.
+  const cardRef = useRef<HTMLDivElement>(null);
+
+  // A succeeded card celebrates every time it is seen (when the app opens, when
+  // I come back to it, when it scrolls into view) until it is archived.
+  useVisitConfetti(cardRef, v.isSucceeded, v.color, v.paint.foil);
+
+  // A milestone reached while this card is on screen celebrates right away: only
+  // the count going UP counts, never page load. (A card that has just succeeded
+  // celebrates through the visit above.)
   const seen = useRef({ days: v.days, succeeded: v.isSucceeded });
   useEffect(() => {
     const before = seen.current;
@@ -68,23 +75,10 @@ function StreakCard({
     const justSucceeded = v.isSucceeded && !before.succeeded;
     if (!(v.days > before.days && onStep) && !justSucceeded) return;
 
-    let cancelled = false;
-    // Loaded only at the moment it's needed: most visits never see it.
-    import("canvas-confetti").then(({ default: confetti }) => {
-      if (cancelled) return;
-      confetti({
-        particleCount: justSucceeded ? 150 : 90,
-        spread: justSucceeded ? 100 : 75,
-        origin: { y: 0.6 },
-        colors: v.paint.foil ? [GOLD, "#FF8AD0", "#A58BFF", "#5DE2FF", "#F2ECE3"] : [v.color, "#F2ECE3"],
-      });
-    });
+    if (!v.isSucceeded) celebrate(cardRef.current, v.color, v.paint.foil);
     setPulse(true);
     const t = setTimeout(() => setPulse(false), 900);
-    return () => {
-      cancelled = true;
-      clearTimeout(t);
-    };
+    return () => clearTimeout(t);
   }, [v.days, v.isSucceeded, v.kind, v.goalDays, v.color, v.paint.foil]);
 
   function open(name: Exclude<DialogName, null>) {
@@ -165,6 +159,7 @@ function StreakCard({
 
   return (
     <motion.div
+      ref={cardRef}
       animate={pulse ? { scale: [1, 1.02, 1] } : { scale: 1 }}
       transition={{ duration: 0.7, ease: "easeOut" }}
       className={`relative overflow-hidden rounded-2xl px-4 pb-3 pt-6 sm:px-6 ${

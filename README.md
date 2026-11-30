@@ -33,7 +33,9 @@ not indexed by search engines.
 
 An Accept Challenge that reaches its goal, or a Legend that reaches day 365,
 has **succeeded**: it stops counting and offers **Finish and Archive** (a Legend
-also offers **Archive and Infinite**). The colours follow the risk of
+also offers **Archive and Infinite**). A succeeded card throws confetti every time
+it is seen (when the app opens, when I come back to it, when it scrolls into
+view) until it is archived. The colours follow the risk of
 breaking: hot crimson on day 1, cooling through orange, amber, lime, green,
 teal and blue to violet, and a gold foil for Legend. Infinite has a colour
 only it uses, an orchid magenta; Succeeded is green and Failed is red. Everything else the app
@@ -57,13 +59,17 @@ list is read once and kept for a minute, so reopening it costs no database
 read. The home screen pages the same way (it only ever matters if a pile of
 succeeded cards is left unarchived), and so does a Legend's list of fails.
 
-## Still standing
+## Streak card
 
-A card at the top of **Stats** (below the streakment count, above the path)
-that tracks how long I have gone without a **Failed**, with my best stretch and
-the success rate. It is worked out from the streakments and the failed history
-the app already stores, so it needs no schema change (`src/lib/clean.ts`,
-tested in `tests/clean.test.ts`).
+A compact card at the top of **Stats** (below the streakment count, above the
+path) that tracks how long I have gone without a **Failed**, with my best
+streak and the success rate. It is worked out from the streakments and the
+failed history the app already stores, so it needs no schema change
+(`src/lib/clean.ts`, tested in `tests/clean.test.ts`; drawn by
+`src/components/CleanStreakCard.tsx`). It only uses short words: **Alive** (a
+streakment is running, so the days count), **Paused** (nothing is running, so
+the count is held), **Not started**, **Last Failed**, **Best streak**,
+**Success** and **Failed**.
 
 - **A Failed** is a failed Challenge, a Legend that failed and went back to the
   beginning (a run under a day isn't one), a Legend archived early while it was
@@ -74,8 +80,9 @@ tested in `tests/clean.test.ts`).
   time since the last Failed, and a Failed sends it back to 0. With nothing
   running (a new app, a paused Legend, everything archived) the count is
   **held**: not lost, not growing, and it picks up when something runs again.
-- **Best** is the longest stretch there has been. The dial is ten capsules, one
-  per milestone, in the milestone colours, with my best marked on it.
+- **The look.** A heartbeat line beats while alive and goes flat when paused.
+  Under it a meter of ten capsules, one per milestone, in the milestone colours
+  (hot crimson cooling to the Legend foil), with a white tick at my best streak.
 - **The success rate** is shown as percentages only, to a tenth, and the two
   always add up to exactly 100. A success is a Challenge that reached its goal,
   each Legend milestone reached (once for every run that reached it) and each
@@ -135,7 +142,7 @@ Locally: `npm ci`, then `npm run dev`.
 ## Checks
 
 `npm test` (unit tests: rules, view model, sorting, stats, quotes, dates,
-colours, emails, the Still standing card), `npm run typecheck`, `npm run lint`, `npm run build`.
+colours, emails, the streak card), `npm run typecheck`, `npm run lint`, `npm run build`.
 
 ## Notes
 

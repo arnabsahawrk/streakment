@@ -267,8 +267,42 @@ export default function StatsSheet({ onClose }: { onClose: () => void }) {
                ticks on its own, so the rest of this screen never redraws with it. */}
         <CleanStreakCard streaks={data.streaks} fails={data.fails} />
 
-        {/* 2. The path. */}
-        <Section i={2} title="The path">
+        {/* 2. Longest run. */}
+        {longest && longestPaint && (
+          <div
+            className={`${CARD} sm-rise p-4`}
+            style={{
+              border: `1px solid ${longestPaint.solid}55`,
+              background: `linear-gradient(135deg, ${longestPaint.solid}22 0%, #19150F 70%)`,
+              ...delay(2),
+            }}
+          >
+            <Glow color={longestPaint.solid} className="-right-6 -top-10 h-36 w-36" />
+            <div className="relative flex items-start justify-between gap-3">
+              <p className={LABEL}>Longest run</p>
+              <span
+                className="inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium"
+                style={{ borderColor: `${longestPaint.solid}77`, color: longestPaint.solid, background: `${longestPaint.solid}14` }}
+              >
+                {longest.badge === "Infinite" ? <InfiniteMark width={16} stroke={2.4} paint={null} /> : <Flame size={12} aria-hidden />}
+                {longest.badge}
+              </span>
+            </div>
+            <p className="relative mt-3 flex items-baseline gap-2">
+              <span
+                className={`gradient-text font-mono text-5xl font-bold leading-none tabular-nums ${longestPaint.foil ? "sm-foil-slide" : ""}`}
+                style={{ backgroundImage: longestPaint.css }}
+              >
+                <CountUp to={longest.days} />
+              </span>
+              <span className="text-sm text-paper-dim">{dayWord(longest.days)}</span>
+            </p>
+            <p className="relative mt-2.5 break-words text-sm">{longest.name}</p>
+          </div>
+        )}
+
+        {/* 3. The path. */}
+        <Section i={3} title="The path">
           <div className={`${CARD} p-4`} style={flat}>
             <ol className="flex items-start">
               {steps.map((s, i) => (
@@ -302,40 +336,6 @@ export default function StatsSheet({ onClose }: { onClose: () => void }) {
             </ol>
           </div>
         </Section>
-
-        {/* 3. Longest run. */}
-        {longest && longestPaint && (
-          <div
-            className={`${CARD} sm-rise p-4`}
-            style={{
-              border: `1px solid ${longestPaint.solid}55`,
-              background: `linear-gradient(135deg, ${longestPaint.solid}22 0%, #19150F 70%)`,
-              ...delay(3),
-            }}
-          >
-            <Glow color={longestPaint.solid} className="-right-6 -top-10 h-36 w-36" />
-            <div className="relative flex items-start justify-between gap-3">
-              <p className={LABEL}>Longest run</p>
-              <span
-                className="inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium"
-                style={{ borderColor: `${longestPaint.solid}77`, color: longestPaint.solid, background: `${longestPaint.solid}14` }}
-              >
-                {longest.badge === "Infinite" ? <InfiniteMark width={16} stroke={2.4} paint={null} /> : <Flame size={12} aria-hidden />}
-                {longest.badge}
-              </span>
-            </div>
-            <p className="relative mt-3 flex items-baseline gap-2">
-              <span
-                className={`gradient-text font-mono text-5xl font-bold leading-none tabular-nums ${longestPaint.foil ? "sm-foil-slide" : ""}`}
-                style={{ backgroundImage: longestPaint.css }}
-              >
-                <CountUp to={longest.days} />
-              </span>
-              <span className="text-sm text-paper-dim">{dayWord(longest.days)}</span>
-            </p>
-            <p className="relative mt-2.5 break-words text-sm">{longest.name}</p>
-          </div>
-        )}
 
         {/* 4. Challenges: succeeded or failed. */}
         {challenges > 0 && (

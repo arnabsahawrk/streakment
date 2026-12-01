@@ -27,8 +27,6 @@ interface Data {
 const cached = (): Data | null =>
   statsCache.data && Date.now() - statsCache.at < CACHE_MS ? (statsCache.data as Data) : null;
 
-const FLAME = "#FF6B35";
-const FLAME_TO = "#FFA060";
 const delay = (i: number, step = 55): CSSProperties => ({ animationDelay: `${i * step}ms` });
 
 /** A number that counts up to its value when it appears. Frames go straight
@@ -169,7 +167,6 @@ export default function StatsSheet({ onClose }: { onClose: () => void }) {
   } else {
     const o = model.overview;
     const p = model.pattern;
-    const maxFailed = Math.max(1, ...model.mostFailed.map((b) => b.count));
     const longest = o.longest;
     const longestPaint = longest ? (longest.badge === "Infinite" ? INFINITE_PAINT : getTier(longest.days)) : null;
     const st = standing(o);
@@ -428,44 +425,6 @@ export default function StatsSheet({ onClose }: { onClose: () => void }) {
               </div>
               <p className="mt-4 border-t border-ember-line pt-3 text-xs text-paper-dim">{p.line}</p>
             </div>
-          </Section>
-        )}
-
-        {/* 7. Failed most. */}
-        {model.mostFailed.length > 0 && (
-          <Section i={7} title="Failed most">
-            <ul className="flex flex-col gap-3.5">
-              {model.mostFailed.map((b, i) => (
-                <li key={`${b.name}-${i}`} className="flex items-center gap-3">
-                  <span
-                    className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border font-mono text-[11px]"
-                    style={{
-                      borderColor: i === 0 ? `${FLAME}88` : "#2E2620",
-                      color: i === 0 ? FLAME : "#A79C8C",
-                      background: i === 0 ? `${FLAME}14` : "transparent",
-                    }}
-                  >
-                    {i + 1}
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-baseline justify-between gap-3 text-xs">
-                      <span className="min-w-0 truncate">{b.name}</span>
-                      <span className="font-mono tabular-nums text-paper-dim">{b.count}</span>
-                    </div>
-                    <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-ember-line/70">
-                      <div
-                        className="sm-grow h-full rounded-full"
-                        style={{
-                          width: `${(b.count / maxFailed) * 100}%`,
-                          background: i === 0 ? `linear-gradient(90deg, ${FLAME}, ${FLAME_TO})` : "#7A5A48",
-                          ...delay(i, 90),
-                        }}
-                      />
-                    </div>
-                  </div>
-                </li>
-              ))}
-            </ul>
           </Section>
         )}
 

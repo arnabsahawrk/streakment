@@ -165,13 +165,18 @@ function Days({ value, paint, live, dim, none }: { value: number; paint: Paint; 
   const digits = fmtNum(value).length;
   const size = digits <= 3 ? "text-5xl" : digits <= 5 ? "text-4xl" : "text-3xl";
   const plain = dim || none;
+  // The number and its Day / Days label are one column on a single centre line.
+  // The number's box is held at its final width (the font is monospaced, so
+  // every character is exactly 1ch wide), so nothing shifts sideways while it
+  // counts up.
+  const numberBox: CSSProperties = plain ? { minWidth: `${digits}ch` } : { minWidth: `${digits}ch`, backgroundImage: paint.css };
   return (
-    <div className="shrink-0">
+    <div className="shrink-0 text-center">
       <p
         className={`font-mono ${size} font-bold leading-none tabular-nums ${plain ? "text-paper-dim" : "gradient-text"} ${
           paint.foil && !plain ? "sm-foil-slide" : ""
         } ${live ? "sm-flicker" : ""}`}
-        style={plain ? undefined : { backgroundImage: paint.css }}
+        style={numberBox}
         aria-label={none ? "No streak yet" : `${fmtNum(value)} ${dayWord(value)}`}
       >
         {none ? "—" : (
@@ -180,7 +185,10 @@ function Days({ value, paint, live, dim, none }: { value: number; paint: Paint; 
           </span>
         )}
       </p>
-      <p className={`mt-2 ${CAPTION}`}>{title(dayWord(value))}</p>
+      {/* Letter-spacing is also added after the last letter, which would pull the
+          label a hair to the left. The same amount of padding in front puts the
+          letters themselves on the centre line, right under the number. */}
+      <p className={`mt-2 pl-[0.2em] ${CAPTION}`}>{title(dayWord(value))}</p>
     </div>
   );
 }

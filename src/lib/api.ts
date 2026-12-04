@@ -18,7 +18,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /** Ids come from the URL; anything that isn't a UUID can't exist. */
 export const isId = (id: string) => UUID.test(id);
 
-export type Action = "mute" | "rename" | "fail" | "begin" | "archive" | "archive-infinite" | "stop";
+export type Action = "mute" | "rename" | "fail" | "fail-late" | "begin" | "archive" | "archive-infinite" | "stop";
 
 interface RefusalRow extends RuleRow {
   renamed?: boolean | null;
@@ -45,8 +45,12 @@ export function refusal(action: Action, row: RefusalRow | undefined): { status: 
       if (row.renamed) return { status: 403, message: "Already renamed once. It's locked." };
       break;
     case "fail":
-      if (succeeded) return { status: 409, message: "Succeeded. Finish and archive it." };
       if (paused) return { status: 409, message: "Already paused. Tap Begin." };
+      if (succeeded) return { status: 409, message: "It just succeeded. Reload and tap Failed again." };
+      break;
+    case "fail-late":
+      if (paused) return { status: 409, message: "Already paused. Tap Begin." };
+      if (!succeeded) return { status: 409, message: "It hasn't succeeded yet. Reload and try again." };
       break;
     case "begin":
       if (kind === "challenge") return { status: 409, message: "A challenge never pauses." };

@@ -33,7 +33,7 @@ not indexed by search engines.
 
 An Accept Challenge that reaches its goal, or a Legend that reaches day 365,
 has **succeeded**: it stops counting and offers **Finish and Archive** (a Legend
-also offers **Archive and Infinite**). A succeeded card throws confetti every time
+also offers **Archive and Infinite**) and still offers **Failed** (see below). A succeeded card throws confetti every time
 it is seen (when the app opens, when I come back to it, when it scrolls into
 view) until it is archived. The colours follow the risk of
 breaking: hot crimson on day 1, cooling through orange, amber, lime, green,
@@ -58,6 +58,36 @@ filter, sort and search bar appears only once there are six or more cards; the
 list is read once and kept for a minute, so reopening it costs no database
 read. The home screen pages the same way (it only ever matters if a pile of
 succeeded cards is left unarchived), and so does a Legend's list of fails.
+
+## Failed after it has succeeded
+
+A streakment succeeds by the clock, so one I failed but could not open the app to
+mark would read as succeeded. So **Failed stays on the card after it has
+succeeded**, until it is archived. A succeeded Accept Challenge shows **Finish and
+Archive** and **Failed**; a succeeded Become Legend shows **Finish and Archive**,
+**Archive and Infinite** and **Failed**, in one column of equal buttons, Failed
+last.
+
+- **Days it really lasted.** That Failed asks for a note, for how many days it
+  really lasted (0 up to its goal minus one, 364 for a Legend; the last day by
+  default) and for the streakment's name. It is then written exactly as a normal
+  Failed on that day would have been: the Failed, the days reached and the
+  archive date all sit inside its run, so **no table changes** and every screen
+  reads it like any other Failed. A Challenge goes to the Archive as *Failed: 5 of
+  7 days* and counts under Failed, not Succeeded, in Stats, the Archive filters
+  and the streak card. A Legend goes back to the beginning, paused until Begin,
+  with the fail in its Journey, and its milestones stop at the day it reached
+  (never *Legend*). A Legend marked at day 0 isn't counted, like any run under a
+  day. (`src/lib/lateFail.ts`, `src/app/api/streaks/[id]/fail/route.ts`, tested in
+  `tests/lateFail.test.ts`.)
+- **Type the name.** The only place the app asks to type the streakment's name
+  back: **Finish and Archive**, **Archive and Infinite** and this **Failed**, all
+  on a streakment that has reached its succeeded date. Capital letters don't
+  matter, and what a phone keyboard swaps in on its own (curly quotes, dashes) is
+  accepted. A normal Failed, Archive early, Stop and Rename never ask
+  (`src/lib/confirm.ts`, guarded by `tests/confirm.test.ts`).
+- The daily emails are not recalled: if its succeeded day has passed, the
+  succeeded email may already have gone out.
 
 ## Streak card
 
@@ -142,7 +172,7 @@ Locally: `npm ci`, then `npm run dev`.
 ## Checks
 
 `npm test` (unit tests: rules, view model, sorting, stats, quotes, dates,
-colours, emails, the streak card), `npm run typecheck`, `npm run lint`, `npm run build`.
+colours, emails, the streak card, a late Failed, the name check), `npm run typecheck`, `npm run lint`, `npm run build`.
 
 ## Notes
 

@@ -33,7 +33,7 @@ test("running challenge: one day left reads singular", () => {
   assert.equal(viewOf(challenge(1), at(0)).line, "1 day to go");
 });
 
-test("succeeded challenge: the goal, 'Succeeded' said once, only Finish and Archive", () => {
+test("succeeded challenge: the goal, 'Succeeded' said once, Finish and Archive, and still Failed", () => {
   const v = viewOf(challenge(21), at(40));
   assert.equal(v.isSucceeded, true);
   assert.equal(v.days, 21, "never 22, never 40");
@@ -45,7 +45,7 @@ test("succeeded challenge: the goal, 'Succeeded' said once, only Finish and Arch
   assert.equal(v.color, getTier(21).solid, "finishing keeps the colour of its last day");
   assert.deepEqual(
     [v.canFail, v.canRename, v.canFinish, v.canArchiveInfinite, v.canArchiveEarly],
-    [false, false, true, false, false],
+    [true, false, true, false, false],
   );
 });
 
@@ -81,7 +81,7 @@ test("a new legend is Day Zero in grey with Begin up next", () => {
   assert.equal(v.paint.css, NEUTRAL_PAINT.css);
 });
 
-test("succeeded legend: 365, 'Legend' said once, two buttons, stops counting", () => {
+test("succeeded legend: 365, 'Legend' said once, three buttons, stops counting", () => {
   const v = viewOf(legend(), at(500));
   assert.equal(v.isSucceeded, true);
   assert.equal(v.days, 365);
@@ -94,9 +94,22 @@ test("succeeded legend: 365, 'Legend' said once, two buttons, stops counting", (
   assert.equal(v.paint.foil, true);
   assert.deepEqual(
     [v.canFinish, v.canArchiveInfinite, v.canFail, v.canArchiveEarly, v.canRename],
-    [true, true, false, false, false],
+    [true, true, true, false, false],
   );
   assert.equal(viewOf(legend(), at(5000)).days, 365, "never 999+");
+});
+
+test("Failed is there from the first day until it is archived, succeeded or not", () => {
+  assert.equal(viewOf(challenge(21), at(5)).canFail, true, "running");
+  assert.equal(viewOf(challenge(21), at(21)).canFail, true, "just succeeded");
+  assert.equal(viewOf(challenge(21), at(400)).canFail, true, "succeeded long ago, never archived: still there");
+  assert.equal(viewOf(legend(), at(10)).canFail, true, "running");
+  assert.equal(viewOf(legend(), at(365)).canFail, true, "just succeeded");
+  assert.equal(viewOf(legend(), at(5000)).canFail, true, "succeeded long ago, never archived: still there");
+  assert.equal(viewOf(challenge(21, { archived: true, archived_at: new Date(at(30)) }), at(60)).canFail, false, "archived");
+  assert.equal(viewOf(legend({ archived: true, archived_at: new Date(at(30)) }), at(60)).canFail, false, "archived");
+  assert.equal(viewOf(legend({ start_date: null }), at(5)).canFail, false, "paused: nothing running to fail");
+  assert.equal(viewOf(infinite(), at(400)).canFail, false, "an Infinite can only be stopped");
 });
 
 test("paused legend: dash, PAUSED, Begin, early archive, never miss twice", () => {

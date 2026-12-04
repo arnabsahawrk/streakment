@@ -2,6 +2,7 @@
 
 import { celebrate, useVisitConfetti } from "@/lib/celebrate";
 import { useDayClock, useDisplay } from "@/lib/clock";
+import { lastDayOf } from "@/lib/lateFail";
 import { viewOf } from "@/lib/progress";
 import { send } from "@/lib/request";
 import { currentStreakDays } from "@/lib/streak";
@@ -15,6 +16,7 @@ import {
   ArchiveInfiniteDialog,
   FailChallengeDialog,
   FailLegendDialog,
+  FailSucceededDialog,
   FinishDialog,
   JourneySheet,
   RenameDialog,
@@ -25,7 +27,7 @@ import ProgressRing from "./ProgressRing";
 import StreakCounter from "./StreakCounter";
 
 type Busy = "fail" | "begin" | "archive" | "mute" | "rename" | null;
-type DialogName = "fail" | "finish" | "infinite" | "early" | "rename" | null;
+type DialogName = "fail" | "failLate" | "finish" | "infinite" | "early" | "rename" | null;
 
 /** One Accept Challenge or Become Legend card, in every state: running,
  *  paused (Legend), succeeded (Challenge or Legend). Infinite has its own
@@ -95,8 +97,11 @@ function StreakCard({
     return r.ok ? r.data : null;
   }
 
-  async function fail(note: string) {
-    const row = await run<Streak>("fail", `/api/streaks/${streak.id}/fail`, "POST", { note });
+  // `days` comes only from a Failed after it has succeeded: how many days it
+  // really lasted (see FailSucceededDialog).
+  async function fail(note: string, days?: number) {
+    const body = days === undefined ? { note } : { note, late: true, days };
+    const row = await run<Streak>("fail", `/api/streaks/${streak.id}/fail`, "POST", body);
     if (!row) return;
     setDialog(null);
     // A failed Challenge goes straight to the archive; a Legend waits for Begin.
@@ -143,6 +148,9 @@ function StreakCard({
 
   const liveLine = "mt-1.5 font-mono text-[11px] tabular-nums text-paper-dim/80";
   const mainButton = "press mt-5 rounded-full px-7 py-2 text-sm font-semibold text-ash disabled:opacity-40";
+  // The buttons of a succeeded card: one column, all the same width and height
+  // (the gold one carries a clear border too, so it is not 2px shorter than the rest).
+  const stackButton = "press w-full rounded-full px-5 py-2.5 text-sm";
   const iconButton =
     "press flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-paper-dim hover:text-paper disabled:opacity-40 min-[380px]:h-10 min-[380px]:w-10";
 
@@ -223,32 +231,45 @@ function StreakCard({
           </p>
         )}
 
-        <div className="flex flex-wrap items-center justify-center gap-x-2">
+        {/* Running or paused: one button, as it always was. Succeeded: one tidy column,
+            every button the same width and height, the ways out first and Failed
+            last (the hardest one to hit by accident). */}
+        <div
+          className={
+            v.isSucceeded
+              ? "mt-5 flex w-full max-w-xs flex-col gap-2"
+              : "flex flex-wrap items-center justify-center gap-x-2"
+          }
+        >
           {v.canBegin && (
             <button onClick={begin} disabled={busy === "begin"} className={`${mainButton} bg-flame`}>
               {busy === "begin" ? "Starting…" : "Begin"}
             </button>
           )}
-          {v.canFail && (
-            <button
-              onClick={() => open("fail")}
-              className="press mt-5 rounded-full border border-ember-line bg-ash px-6 py-2 text-sm font-medium transition-colors hover:border-red-400/50 hover:text-red-400"
-            >
-              Failed
-            </button>
-          )}
           {v.canFinish && (
-            <button onClick={() => open("finish")} className={`${mainButton} bg-gold`}>
+            <button onClick={() => open("finish")} className={`${stackButton} border border-transparent bg-gold font-semibold text-ash`}>
               Finish and Archive
             </button>
           )}
           {v.canArchiveInfinite && (
             <button
               onClick={() => open("infinite")}
-              className="press mt-5 rounded-full border px-6 py-2 text-sm font-semibold text-paper"
+              className={`${stackButton} border font-semibold text-paper`}
               style={{ borderColor: `${GOLD}99`, background: "#FFC2331A" }}
             >
               Archive and Infinite
+            </button>
+          )}
+          {v.canFail && (
+            <button
+              onClick={() => open(v.isSucceeded ? "failLate" : "fail")}
+              className={
+                v.isSucceeded
+                  ? `${stackButton} border border-ember-line bg-ash font-medium transition-colors hover:border-red-400/50 hover:text-red-400`
+                  : "press mt-5 rounded-full border border-ember-line bg-ash px-6 py-2 text-sm font-medium transition-colors hover:border-red-400/50 hover:text-red-400"
+              }
+            >
+              Failed
             </button>
           )}
         </div>
@@ -321,9 +342,22 @@ function StreakCard({
               onConfirm={fail}
             />
           ))}
+        {dialog === "failLate" && (
+          <FailSucceededDialog
+            key="failLate"
+            kind={v.kind === "challenge" ? "challenge" : "legend"}
+            name={streak.name}
+            last={lastDayOf(v.cap ?? 365)}
+            busy={busy === "fail"}
+            error={err}
+            onCancel={() => setDialog(null)}
+            onConfirm={(note, days) => fail(note, days)}
+          />
+        )}
         {dialog === "finish" && (
           <FinishDialog
             key="finish"
+            name={streak.name}
             busy={busy === "archive"}
             error={err}
             onCancel={() => setDialog(null)}
@@ -333,6 +367,7 @@ function StreakCard({
         {dialog === "infinite" && (
           <ArchiveInfiniteDialog
             key="infinite"
+            name={streak.name}
             day={realDays}
             busy={busy === "archive"}
             error={err}

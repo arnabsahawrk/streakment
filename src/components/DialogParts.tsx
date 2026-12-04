@@ -1,6 +1,7 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useId, type ReactNode } from "react";
+import { sameName } from "@/lib/confirm";
 import CharCount from "./CharCount";
 
 /** The pieces every dialog is built from: short, direct, no cheerleading. */
@@ -80,6 +81,41 @@ export function Note({
         <CharCount value={value} max={max} />
       </div>
     </>
+  );
+}
+
+/** "Type the name to confirm". Asked at one moment only: archiving, or marking
+ *  Failed, a streakment that has already reached its succeeded date. */
+export function ConfirmName({
+  name,
+  value,
+  onChange,
+}: {
+  name: string;
+  value: string;
+  onChange: (v: string) => void;
+}) {
+  const id = useId();
+  return (
+    <div className="mt-4">
+      <label htmlFor={id} className={LABEL}>
+        Type <span className="break-words font-semibold text-paper">{name}</span> to confirm
+      </label>
+      <input
+        id={id}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        autoCapitalize="off"
+        autoCorrect="off"
+        autoComplete="off"
+        spellCheck={false}
+        placeholder="The name above"
+        className={FIELD}
+      />
+      <p aria-live="polite" className="mt-1.5 h-4 text-[11px] text-flame">
+        {sameName(value, name) ? "Matches." : ""}
+      </p>
+    </div>
   );
 }
 

@@ -73,6 +73,8 @@ export interface StreakView {
   shimmer: boolean;
 
   canRename: boolean;
+  /** Running or succeeded, and not archived yet. After it has succeeded a Failed is
+   *  still possible, for the times it failed but could not be marked before then. */
   canFail: boolean;
   canBegin: boolean;
   /** Succeeded: Finish and Archive. */
@@ -210,7 +212,7 @@ export function viewOf(
       shimmer: tier.foil && !archived,
       ...NO_ACTIONS,
       canRename,
-      canFail: !archived && !succeeded,
+      canFail: !archived,
       canFinish: succeeded,
       canMute,
     };
@@ -247,7 +249,7 @@ export function viewOf(
     shimmer: tier.foil && !archived,
     ...NO_ACTIONS,
     canRename,
-    canFail: !archived && !succeeded,
+    canFail: !archived,
     canFinish: succeeded,
     canArchiveInfinite: succeeded,
     canArchiveEarly: !archived && !succeeded,

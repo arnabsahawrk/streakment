@@ -9,6 +9,7 @@ export const loadRoadmap = () => import("./RoadmapSheet");
 
 export const FailLegendDialog = dynamic(() => loadDialogs().then((m) => m.FailLegendDialog), { ssr: false });
 export const FailChallengeDialog = dynamic(() => loadDialogs().then((m) => m.FailChallengeDialog), { ssr: false });
+export const FailSucceededDialog = dynamic(() => loadDialogs().then((m) => m.FailSucceededDialog), { ssr: false });
 export const FinishDialog = dynamic(() => loadDialogs().then((m) => m.FinishDialog), { ssr: false });
 export const ArchiveInfiniteDialog = dynamic(() => loadDialogs().then((m) => m.ArchiveInfiniteDialog), { ssr: false });
 export const ArchiveEarlyDialog = dynamic(() => loadDialogs().then((m) => m.ArchiveEarlyDialog), { ssr: false });

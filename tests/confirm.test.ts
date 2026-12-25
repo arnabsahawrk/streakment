@@ -33,28 +33,47 @@ test("the name check: anything else does not match", () => {
 });
 
 // The one rule of this feature: the name is asked at exactly one moment, when a
-// streakment that has reached its succeeded date is archived or marked Failed.
-test("only the three succeeded-card dialogs ask for the name", () => {
+// streakment that has reached its succeeded date is marked Failed (the late Failed).
+test("only the late-Failed dialog asks for the name", () => {
   const src = readFileSync(join(__dirname, "..", "src", "components", "Dialogs.tsx"), "utf8");
   const parts = src.split(/^export function /m).slice(1);
   const asking = parts
     .filter((part) => part.includes("<ConfirmName"))
     .map((part) => part.slice(0, part.indexOf("(")))
     .sort();
-  assert.deepEqual(asking, ["ArchiveInfiniteDialog", "FailSucceededDialog", "FinishDialog"]);
+  assert.deepEqual(asking, ["FailSucceededDialog"]);
   const all = parts.map((part) => part.slice(0, part.indexOf("(")));
-  for (const never of ["FailLegendDialog", "FailChallengeDialog", "ArchiveEarlyDialog", "StopDialog", "RenameDialog"]) {
+  for (const never of [
+    "FinishDialog",
+    "ArchiveInfiniteDialog",
+    "FailLegendDialog",
+    "FailChallengeDialog",
+    "ArchiveEarlyDialog",
+    "StopDialog",
+    "RenameDialog",
+  ]) {
     assert.ok(all.includes(never), `${never} still exists`);
     assert.equal(asking.includes(never), false, `${never} must never ask for the name`);
   }
 });
 
-test("a succeeded card hands its name to those three dialogs, and a running one never opens the late Failed", () => {
+test("only the late Failed is handed the name, and a running card never opens it", () => {
   const card = readFileSync(join(__dirname, "..", "src", "components", "StreakCard.tsx"), "utf8");
-  for (const dialog of ["FailSucceededDialog", "FinishDialog", "ArchiveInfiniteDialog"]) {
+  const window = (dialog: string) => {
     const at = card.indexOf(`<${dialog}`);
     assert.ok(at > -1, `${dialog} is rendered`);
-    assert.ok(card.slice(at, at + 400).includes("name={streak.name}"), `${dialog} gets the name`);
+    return card.slice(at, card.indexOf("/>", at)); // just this dialog's own props
+  };
+  assert.ok(window("FailSucceededDialog").includes("name={streak.name}"), "the late Failed gets the name");
+  for (const dialog of ["FinishDialog", "ArchiveInfiniteDialog", "FailChallengeDialog", "FailLegendDialog", "ArchiveEarlyDialog"]) {
+    assert.equal(window(dialog).includes("name={streak.name}"), false, `${dialog} must not get the name`);
   }
   assert.ok(card.includes('open(v.isSucceeded ? "failLate" : "fail")'), "the late Failed opens only from a succeeded card");
+});
+
+test("the days it really lasted is optional: leaving it empty sends no days", () => {
+  const card = readFileSync(join(__dirname, "..", "src", "components", "StreakCard.tsx"), "utf8");
+  assert.ok(card.includes("{ note, late: true }"), "a late Failed with no days is sent without the days");
+  const dialogs = readFileSync(join(__dirname, "..", "src", "components", "Dialogs.tsx"), "utf8");
+  assert.ok(dialogs.includes("known ? n : undefined"), "an empty field gives undefined");
 });

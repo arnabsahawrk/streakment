@@ -24,7 +24,8 @@ const SPRING = { type: "spring", damping: 34, stiffness: 420, mass: 0.9 } as con
  *  - Slides up on a spring and slides back down when closed (parents wrap
  *    it in AnimatePresence so the exit plays).
  *  - On a phone, drag the handle or title down to dismiss.
- *  - The title bar stays put while the content scrolls.
+ *  - The title bar stays put while the content scrolls, and so does an optional
+ *    `footer` under it (the Journey keeps its note box there).
  *  - Rendered into <body>, so a card's own transforms can never trap or
  *    clip it. */
 export default function Modal({
@@ -32,11 +33,13 @@ export default function Modal({
   onClose,
   children,
   wide = false,
+  footer,
 }: {
   title: string;
   onClose: () => void;
   children: ReactNode;
   wide?: boolean;
+  footer?: ReactNode;
 }) {
   const controls = useDragControls();
   const [desktop] = useState(
@@ -115,10 +118,18 @@ export default function Modal({
         </div>
         <div
           className="no-scrollbar contain-scroll min-h-0 flex-1 overflow-y-auto px-5 sm:px-6"
-          style={{ paddingBottom: "max(1.25rem, env(safe-area-inset-bottom, 0px))" }}
+          style={{ paddingBottom: footer ? "1rem" : "max(1.25rem, env(safe-area-inset-bottom, 0px))" }}
         >
           {children}
         </div>
+        {footer && (
+          <div
+            className="shrink-0 border-t border-ember-line px-5 pt-3 sm:px-6"
+            style={{ paddingBottom: "max(1rem, env(safe-area-inset-bottom, 0px))" }}
+          >
+            {footer}
+          </div>
+        )}
       </motion.div>
     </motion.div>,
     document.body,

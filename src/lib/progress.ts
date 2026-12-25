@@ -83,8 +83,8 @@ export interface StreakView {
   canArchiveInfinite: boolean;
   /** Legend, not succeeded: the small flag. */
   canArchiveEarly: boolean;
-  /** Become Legend only: a Challenge fails once and is archived, so it has no
-   *  history of fails to show. */
+  /** The Journey (the journal, and for a Legend its failed history): an Accept
+   *  Challenge and a Become Legend have one, an Infinite never does. */
   canJourney: boolean;
   canStop: boolean;
   /** The mute-emails bell. */
@@ -214,6 +214,7 @@ export function viewOf(
       canRename,
       canFail: !archived,
       canFinish: succeeded,
+      canJourney: true,
       canMute,
     };
   }

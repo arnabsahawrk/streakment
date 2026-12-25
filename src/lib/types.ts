@@ -52,6 +52,30 @@ export interface BiometricDevice {
   last_used_at: string | null;
 }
 
+/** One journal note: written once, never edited. */
+export interface JournalEntry {
+  id: string;
+  body: string;
+  created_at: string;
+}
+
+/** One page of a list, and how many there are in all. */
+export interface Page<T> {
+  items: T[];
+  total: number;
+}
+
+/** What the Journey opens with: the streakment, and for each list its first page and
+ *  its total. */
+export interface JourneyData {
+  streak: Streak;
+  /** A Become Legend's failed history. Null for an Accept Challenge, which has none. */
+  fails: Page<FailEntry> | null;
+  /** Null while the journal table isn't there yet (see journal_missing). */
+  journal: Page<JournalEntry> | null;
+  journal_missing: boolean;
+}
+
 /** What the archive route returns: the archived row, and the new Infinite row
  *  when the Legend went on as one. */
 export interface ArchiveResult {

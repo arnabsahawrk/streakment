@@ -273,7 +273,7 @@ export default function ArchiveSheet({ onClose }: { onClose: () => void }) {
                     </div>
                   )}
 
-                  {kind === "legend" && (
+                  {kind !== "infinite" && (
                     <button onClick={() => setOpenId(s.id)} className="press mt-3 text-[11px] text-flame hover:text-paper">
                       The journey →
                     </button>

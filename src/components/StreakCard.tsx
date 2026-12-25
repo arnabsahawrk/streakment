@@ -97,10 +97,11 @@ function StreakCard({
     return r.ok ? r.data : null;
   }
 
-  // `days` comes only from a Failed after it has succeeded: how many days it
-  // really lasted (see FailSucceededDialog).
-  async function fail(note: string, days?: number) {
-    const body = days === undefined ? { note } : { note, late: true, days };
+  // `late` comes only from a Failed after it has succeeded (see FailSucceededDialog).
+  // `days` is how many days it really lasted and may be left out: the server then
+  // records it on its last day.
+  async function fail(note: string, late = false, days?: number) {
+    const body = !late ? { note } : days === undefined ? { note, late: true } : { note, late: true, days };
     const row = await run<Streak>("fail", `/api/streaks/${streak.id}/fail`, "POST", body);
     if (!row) return;
     setDialog(null);
@@ -351,13 +352,12 @@ function StreakCard({
             busy={busy === "fail"}
             error={err}
             onCancel={() => setDialog(null)}
-            onConfirm={(note, days) => fail(note, days)}
+            onConfirm={(note, days) => fail(note, true, days)}
           />
         )}
         {dialog === "finish" && (
           <FinishDialog
             key="finish"
-            name={streak.name}
             busy={busy === "archive"}
             error={err}
             onCancel={() => setDialog(null)}
@@ -367,7 +367,6 @@ function StreakCard({
         {dialog === "infinite" && (
           <ArchiveInfiniteDialog
             key="infinite"
-            name={streak.name}
             day={realDays}
             busy={busy === "archive"}
             error={err}

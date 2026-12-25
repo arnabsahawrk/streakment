@@ -2,47 +2,111 @@
 
 import { now, useDisplay } from "@/lib/clock";
 import { dayWord, fmtNum, typeLabel } from "@/lib/format";
+import { JOURNEY_PAGE, addFirst, mergePage } from "@/lib/journal";
 import { resultOf, viewOf } from "@/lib/progress";
-import { FAILED_PAINT, SUCCEEDED_PAINT } from "@/lib/tiers";
 import { get } from "@/lib/request";
-import type { FailEntry, Streak } from "@/lib/types";
-import { useEffect, useState } from "react";
+import { FAILED_PAINT, SUCCEEDED_PAINT } from "@/lib/tiers";
+import type { FailEntry, JournalEntry, JourneyData, Page } from "@/lib/types";
+import { useEffect, useId, useRef, useState, type Dispatch, type SetStateAction } from "react";
+import JournalComposer from "./JournalComposer";
+import { FailList, JournalList } from "./JourneyLists";
 import Loading from "./Loading";
 import Modal from "./Modal";
-
-/** Fails listed at a time. A Legend can fail many times over the years;
- *  "Show more" only appears once there are more than this. */
-const FAILS_PAGE = 30;
+import Tabs, { CountBadge } from "./Tabs";
 
 const DT = "text-[11px] uppercase tracking-wide text-paper-dim";
 const TONE = { succeeded: SUCCEEDED_PAINT.solid, failed: FAILED_PAINT.solid, archived: "#F2ECE3" } as const;
 
-/** The journey of one streakment, running or archived: when it began, how
- *  often it failed, how far it got, and every fail with its dates and note.
- *  A failed Challenge shows its single fail. For an archived one every number
- *  is fixed at the moment it was archived. */
+type TabKey = "journal" | "fails";
+
+/** The journey of one streakment, running or archived.
+ *
+ *  - Become Legend: two tabs, Journal and Failed, each with its count (a zero shows
+ *    too). The Journal tab lists the notes, newest first, with a box pinned under
+ *    it to write the next one; the Failed tab lists every time it failed.
+ *  - Accept Challenge: it fails once and ends, so there is no failed history: the
+ *    same sheet with the journal alone, no tabs and no failed count.
+ *  - Archived (either): the story is read-only, so the box is gone.
+ *
+ *  Nothing loads whole. The sheet opens with the first page of each list and its
+ *  total; "Show more" asks for the next page, and only exists once there is more
+ *  than a page. */
 export default function HistorySheet({ streakId, onClose }: { streakId: string; onClose: () => void }) {
-  const [data, setData] = useState<{ streak: Streak; fails: FailEntry[] } | null>(null);
-  const [failed, setFailed] = useState(false);
-  const [shown, setShown] = useState(FAILS_PAGE);
+  const [data, setData] = useState<JourneyData | null>(null);
+  const [loadError, setLoadError] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  const [tab, setTab] = useState<TabKey>("journal");
+  const [journal, setJournal] = useState<Page<JournalEntry> | null>(null);
+  const [fails, setFails] = useState<Page<FailEntry> | null>(null);
+  const [loadingMore, setLoadingMore] = useState<TabKey | null>(null);
+  const [moreError, setMoreError] = useState<string | null>(null);
+  const idBase = useId();
+  const top = useRef<HTMLDivElement>(null);
   const d = useDisplay();
 
   useEffect(() => {
     let off = false;
-    get<{ streak: Streak; fails: FailEntry[] }>(`/api/streaks/${streakId}/detail`).then((r) => {
+    get<JourneyData>(`/api/streaks/${streakId}/journey`).then((r) => {
       if (off) return;
-      if (r.ok) setData(r.data);
-      else setFailed(true);
+      if (!r.ok) {
+        setLoadError(true);
+        return;
+      }
+      setData(r.data);
+      setJournal(r.data.journal);
+      setFails(r.data.fails);
     });
     return () => {
       off = true;
     };
-  }, [streakId]);
+  }, [streakId, attempt]);
+
+  /** The next page of a list. The offset is how many are already shown, which stays
+   *  right even after notes were added here: they sit at the top of the list on the
+   *  server too. */
+  async function loadMore<T extends { id: string }>(
+    which: TabKey,
+    page: Page<T> | null,
+    setPage: Dispatch<SetStateAction<Page<T> | null>>,
+  ) {
+    if (!page || loadingMore) return;
+    setLoadingMore(which);
+    setMoreError(null);
+    const path = which === "journal" ? "journal" : "fails";
+    const r = await get<Page<T>>(`/api/streaks/${streakId}/${path}?offset=${page.items.length}&limit=${JOURNEY_PAGE}`);
+    setLoadingMore(null);
+    if (!r.ok) {
+      setMoreError(r.error);
+      return;
+    }
+    setPage((cur) => mergePage(cur, r.data));
+  }
+
+  /** A note was just saved: it goes to the top, and the list scrolls up to show it. */
+  function saved(item: JournalEntry, total: number) {
+    setJournal((cur) => addFirst(cur, item, total));
+    requestAnimationFrame(() => top.current?.scrollIntoView({ block: "nearest" }));
+  }
 
   if (!data) {
     return (
       <Modal title="Journey" onClose={onClose} wide>
-        {failed ? <p className="pb-4 text-sm text-paper-dim">Couldn&apos;t load the journey.</p> : <Loading label="Loading" />}
+        {loadError ? (
+          <div className="pb-4 text-center">
+            <p className="mb-4 text-sm text-paper-dim">Couldn&apos;t load the journey.</p>
+            <button
+              onClick={() => {
+                setLoadError(false);
+                setAttempt((a) => a + 1);
+              }}
+              className="press rounded-full border border-ember-line px-5 py-2 text-sm hover:border-flame"
+            >
+              Try again
+            </button>
+          </div>
+        ) : (
+          <Loading label="Loading" />
+        )}
       </Modal>
     );
   }
@@ -50,9 +114,32 @@ export default function HistorySheet({ streakId, onClose }: { streakId: string; 
   const s = data.streak;
   const v = viewOf(s, now());
   const result = s.archived ? resultOf(s) : null;
+  const legend = v.kind === "legend";
+  const journalReady = journal !== null && !data.journal_missing;
+  const showComposer = tab === "journal" && !s.archived && journalReady;
+
+  const journalPanel =
+    journalReady && journal ? (
+      <JournalList
+        page={journal}
+        locked={s.archived}
+        loading={loadingMore === "journal"}
+        error={tab === "journal" ? moreError : null}
+        onMore={() => loadMore("journal", journal, setJournal)}
+      />
+    ) : (
+      <p className="rounded-xl border border-dashed border-ember-line px-4 py-5 text-sm text-paper-dim">
+        The journal isn&apos;t set up yet. Run section 6 of schema.sql in Neon, then open this again.
+      </p>
+    );
 
   return (
-    <Modal title={s.name} onClose={onClose} wide>
+    <Modal
+      title={s.name}
+      onClose={onClose}
+      wide
+      footer={showComposer ? <JournalComposer streakId={streakId} onSaved={saved} /> : undefined}
+    >
       <div className="sm-fade">
         <dl className="mb-5 grid grid-cols-2 gap-x-4 gap-y-3 text-sm">
           <div>
@@ -86,11 +173,7 @@ export default function HistorySheet({ streakId, onClose }: { streakId: string; 
             </div>
           )}
 
-          <div>
-            <dt className={DT}>Failed</dt>
-            <dd>{s.fail_count}</dd>
-          </div>
-          {v.kind === "legend" && v.best !== null && (
+          {legend && v.best !== null && (
             <div>
               <dt className={DT}>Best</dt>
               <dd>
@@ -113,37 +196,47 @@ export default function HistorySheet({ streakId, onClose }: { streakId: string; 
           </div>
         )}
 
-        <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-paper-dim">Every fail</p>
-        {data.fails.length === 0 ? (
-          <p className="pb-2 text-sm text-paper-dim">Never failed.</p>
+        {legend ? (
+          <>
+            <div className="sticky top-0 z-10 bg-ash-raised pb-3 pt-1">
+              <Tabs
+                idBase={idBase}
+                label="Journey"
+                value={tab}
+                onChange={(key) => {
+                  setTab(key);
+                  setMoreError(null);
+                }}
+                tabs={[
+                  { key: "journal", label: "Journal", count: journal?.total ?? 0 },
+                  { key: "fails", label: "Failed", count: fails?.total ?? 0 },
+                ]}
+              />
+            </div>
+            <div role="tabpanel" id={`${idBase}-panel-${tab}`} aria-labelledby={`${idBase}-tab-${tab}`}>
+              <div ref={top} className="scroll-mt-16" />
+              {tab === "journal"
+                ? journalPanel
+                : fails && (
+                    <FailList
+                      page={fails}
+                      loading={loadingMore === "fails"}
+                      error={moreError}
+                      onMore={() => loadMore("fails", fails, setFails)}
+                    />
+                  )}
+            </div>
+          </>
         ) : (
-          <ul className="flex flex-col gap-3 pb-2">
-            {data.fails.slice(0, shown).map((f, i) => (
-              <li
-                key={f.id}
-                className="sm-rise border-b border-ember-line pb-3 last:border-0"
-                style={{ animationDelay: `${Math.min(i, 8) * 45}ms` }}
-              >
-                <div className="flex flex-wrap items-baseline justify-between gap-2">
-                  <span className="font-mono text-sm">
-                    {fmtNum(f.streak_reached)} {dayWord(f.streak_reached)}
-                  </span>
-                  <span className="text-[11px] text-paper-dim">
-                    {d.date(f.run_start)} → {d.dateTime(f.failed_at)}
-                  </span>
-                </div>
-                {f.note && <p className="prose-text mt-1 text-xs text-paper-dim">{f.note}</p>}
-              </li>
-            ))}
-          </ul>
-        )}
-        {data.fails.length > shown && (
-          <button
-            onClick={() => setShown((n) => n + FAILS_PAGE)}
-            className="press mx-auto mb-2 mt-3 block rounded-full border border-ember-line px-5 py-2 text-xs text-paper-dim hover:border-flame hover:text-paper"
-          >
-            Show {Math.min(FAILS_PAGE, data.fails.length - shown)} more · {data.fails.length - shown} left
-          </button>
+          <div>
+            <div className="mb-3 flex items-center gap-2">
+              <span aria-hidden className="h-3 w-0.5 rounded-full bg-flame" />
+              <p className="text-xs font-semibold uppercase tracking-wide text-paper-dim">Journal</p>
+              <CountBadge count={journal?.total ?? 0} />
+            </div>
+            <div ref={top} className="scroll-mt-4" />
+            {journalPanel}
+          </div>
         )}
       </div>
     </Modal>

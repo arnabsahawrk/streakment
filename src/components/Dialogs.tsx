@@ -13,9 +13,8 @@ import Modal from "./Modal";
  *  (the dashboard warms them a moment after it settles), so the page you land
  *  on stays light. Each hands its answer back to the card that opened it.
  *
- *  Only the three a succeeded card can open (Finish and Archive, Archive and
- *  Infinite, and Failed after it succeeded) also ask to type the streakment's
- *  name back. No other dialog ever does. */
+ *  Only the Failed marked after a streakment has succeeded also asks to type the
+ *  streakment's name back. No other dialog ever does. */
 
 /** Failed on a Legend: it goes back to the beginning and waits for Begin. */
 export function FailLegendDialog({
@@ -86,8 +85,9 @@ export function FailChallengeDialog({
 
 /** Failed on a Challenge or Legend that has already reached its goal / 365 and
  *  is not archived yet: for the times it failed but could not be marked before it
- *  succeeded. It asks how many days it really lasted (the last day by default),
- *  a note, and the streakment's name, then records it as failed on that day. */
+ *  succeeded. It asks for a note, for the streakment's name, and (optionally) for
+ *  how many days it really lasted. With no answer it is recorded on its last day,
+ *  the latest it could have failed on. */
 export function FailSucceededDialog({
   kind,
   name,
@@ -105,14 +105,16 @@ export function FailSucceededDialog({
   busy: boolean;
   error: string | null;
   onCancel: () => void;
-  onConfirm: (note: string, days: number) => void;
+  /** `days` is undefined when the days field was left empty. */
+  onConfirm: (note: string, days: number | undefined) => void;
 }) {
   const [note, setNote] = useState("");
-  const [days, setDays] = useState(String(last));
+  const [days, setDays] = useState("");
   const [typed, setTyped] = useState("");
   const legend = kind === "legend";
+  const known = days.trim() !== "";
   const n = Number(days);
-  const daysOk = days.trim() !== "" && Number.isInteger(n) && n >= 0 && n <= last;
+  const daysOk = !known || (Number.isInteger(n) && n >= 0 && n <= last);
   return (
     <Modal title="Mark as failed?" onClose={onCancel}>
       <Lead>
@@ -128,7 +130,7 @@ export function FailSucceededDialog({
         placeholder={legend ? "Only I read this. Be honest." : "What happened? Be honest."}
       />
 
-      <label className={`${LABEL} mt-3`}>Days it really lasted</label>
+      <label className={`${LABEL} mt-3`}>Days it really lasted (optional)</label>
       <input
         type="number"
         inputMode="numeric"
@@ -136,22 +138,25 @@ export function FailSucceededDialog({
         max={last}
         value={days}
         onChange={(e) => setDays(e.target.value)}
-        aria-label="Days it really lasted"
+        placeholder="Not sure? Leave it empty"
+        aria-label="Days it really lasted (optional)"
         className={FIELD}
       />
       <p className={`mt-1.5 text-[11px] ${daysOk ? "text-paper-dim" : "text-red-400"}`}>
         {!daysOk
-          ? `A whole number, 0 to ${last}.`
-          : legend && n === 0
-            ? "Under one day, so it won't count as a fail."
-            : `Counts as failed after ${n} ${dayWord(n)} (0 to ${last}).`}
+          ? `A whole number, 0 to ${last}, or leave it empty.`
+          : !known
+            ? `Left empty: counts as failed after ${last} ${dayWord(last)}, its last day.`
+            : legend && n === 0
+              ? "Under one day, so it won't count as a fail."
+              : `Counts as failed after ${n} ${dayWord(n)} (0 to ${last}).`}
       </p>
 
       <ConfirmName name={name} value={typed} onChange={setTyped} />
       <ErrorLine text={error} />
       <Buttons
         onCancel={onCancel}
-        onConfirm={() => onConfirm(note.trim(), n)}
+        onConfirm={() => onConfirm(note.trim(), known ? n : undefined)}
         confirm="Failed"
         working="Saving…"
         busy={busy}
@@ -164,26 +169,21 @@ export function FailSucceededDialog({
 
 /** Finish and Archive: a succeeded Challenge or Legend. */
 export function FinishDialog({
-  name,
   busy,
   error,
   onCancel,
   onConfirm,
 }: {
-  /** Its name, typed back to confirm. */
-  name: string;
   busy: boolean;
   error: string | null;
   onCancel: () => void;
   onConfirm: (reason: string) => void;
 }) {
   const [reason, setReason] = useState("");
-  const [typed, setTyped] = useState("");
   return (
     <Modal title="Finish and Archive?" onClose={onCancel}>
       <Lead>It moves to the archive with its history. This can&apos;t be undone.</Lead>
       <Note label="Closing note" value={reason} onChange={setReason} max={LIMITS.closingNote} placeholder="How did it end? What do I keep from it?" />
-      <ConfirmName name={name} value={typed} onChange={setTyped} />
       <ErrorLine text={error} />
       <Buttons
         onCancel={onCancel}
@@ -191,7 +191,7 @@ export function FinishDialog({
         confirm="Finish and Archive"
         working="Archiving…"
         busy={busy}
-        disabled={!reason.trim() || !sameName(typed, name)}
+        disabled={!reason.trim()}
         tone="gold"
       />
     </Modal>
@@ -200,15 +200,12 @@ export function FinishDialog({
 
 /** Archive and Infinite: a succeeded Legend only. */
 export function ArchiveInfiniteDialog({
-  name,
   day,
   busy,
   error,
   onCancel,
   onConfirm,
 }: {
-  /** Its name, typed back to confirm. */
-  name: string;
   /** The real number of days since it began (it can be more than 365). */
   day: number;
   busy: boolean;
@@ -217,7 +214,6 @@ export function ArchiveInfiniteDialog({
   onConfirm: (reason: string) => void;
 }) {
   const [reason, setReason] = useState("");
-  const [typed, setTyped] = useState("");
   return (
     <Modal title="Archive and Infinite?" onClose={onCancel}>
       <Lead>
@@ -225,7 +221,6 @@ export function ArchiveInfiniteDialog({
         notes, and it emails me once a year. I can only stop it, for good.
       </Lead>
       <Note label="Closing note" value={reason} onChange={setReason} max={LIMITS.closingNote} placeholder="What did this Legend give me?" />
-      <ConfirmName name={name} value={typed} onChange={setTyped} />
       <ErrorLine text={error} />
       <Buttons
         onCancel={onCancel}
@@ -233,7 +228,7 @@ export function ArchiveInfiniteDialog({
         confirm="Archive and Infinite"
         working="Archiving…"
         busy={busy}
-        disabled={!reason.trim() || !sameName(typed, name)}
+        disabled={!reason.trim()}
         tone="gold"
       />
     </Modal>

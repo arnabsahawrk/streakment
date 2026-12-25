@@ -186,9 +186,9 @@ test("archive results: capped, plain, and never past the goal or 365", () => {
   assert.equal(stopped.tone, "archived", "a stopped Infinite is neither succeeded nor failed");
 });
 
-test("only a Become Legend has a journey (a Challenge fails once and ends)", () => {
-  assert.equal(viewOf(challenge(21), at(5)).canJourney, false);
-  assert.equal(viewOf(challenge(21), at(40)).canJourney, false);
+test("a Challenge and a Legend have a journey (the journal); an Infinite never does", () => {
+  assert.equal(viewOf(challenge(21), at(5)).canJourney, true, "running Challenge");
+  assert.equal(viewOf(challenge(21), at(40)).canJourney, true, "succeeded Challenge");
   assert.equal(viewOf(legend(), at(5)).canJourney, true);
   assert.equal(viewOf(legend({ start_date: null }), at(5)).canJourney, true);
   assert.equal(viewOf(legend(), at(500)).canJourney, true);

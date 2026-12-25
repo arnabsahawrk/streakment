@@ -171,3 +171,23 @@ create table if not exists webauthn_challenges (
   constraint webauthn_challenge_kind check (kind in ('register', 'unlock'))
 );
 create index if not exists webauthn_challenges_age_idx on webauthn_challenges(created_at);
+
+-- ------------------------------------------------------------
+--  6. Journal. The notes I keep on an Accept Challenge or a Become
+--     Legend while it runs: what pulls me, what I notice, what I am
+--     proud of. Each one is written once and never edited or deleted,
+--     and is saved with its own date and time. The 500-word ceiling is
+--     counted by the app; the table only holds a generous character
+--     cap as a backstop. A new table, so a live database only needs
+--     this section run: it changes nothing that already exists.
+-- ------------------------------------------------------------
+
+create table if not exists journal (
+  id         uuid primary key default gen_random_uuid(),
+  streak_id  uuid not null references streaks(id) on delete cascade,
+  body       text not null,
+  created_at timestamptz not null default now(),
+
+  constraint journal_body_len check (char_length(body) between 1 and 6000)
+);
+create index if not exists journal_streak_idx on journal(streak_id, created_at desc);

@@ -9,6 +9,10 @@ export const LIMITS = {
   closingNote: 300,
   /** The required "What happened?" when a Legend fails. */
   failNote: 200,
+  /** A journal note, in words (counted by the app: see journal.ts). */
+  journal: 500,
+  /** The same note in characters: only a backstop, mirrored by the CHECK in schema.sql. */
+  journalChars: 6000,
 } as const;
 
 export function clamp(value: unknown, max: number): string {

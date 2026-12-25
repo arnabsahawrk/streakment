@@ -57,7 +57,8 @@ at a time and **Show more** appears only once there are more than that; the
 filter, sort and search bar appears only once there are six or more cards; the
 list is read once and kept for a minute, so reopening it costs no database
 read. The home screen pages the same way (it only ever matters if a pile of
-succeeded cards is left unarchived), and so does a Legend's list of fails.
+succeeded cards is left unarchived). Every archived Challenge and Legend has **The
+journey →**, which opens its journal (and a Legend's failed history) read-only.
 
 ## Failed after it has succeeded
 
@@ -68,10 +69,11 @@ Archive** and **Failed**; a succeeded Become Legend shows **Finish and Archive**
 **Archive and Infinite** and **Failed**, in one column of equal buttons, Failed
 last.
 
-- **Days it really lasted.** That Failed asks for a note, for how many days it
-  really lasted (0 up to its goal minus one, 364 for a Legend; the last day by
-  default) and for the streakment's name. It is then written exactly as a normal
-  Failed on that day would have been: the Failed, the days reached and the
+- **Days it really lasted (optional).** That Failed asks for a note, for the
+  streakment's name and, if I know it, for how many days it really lasted (0 up
+  to its goal minus one, 364 for a Legend). Left empty it is recorded on its last
+  day, the latest it could have failed on, so it never claims the full goal. It is
+  then written exactly as a normal Failed on that day would have been: the Failed, the days reached and the
   archive date all sit inside its run, so **no table changes** and every screen
   reads it like any other Failed. A Challenge goes to the Archive as *Failed: 5 of
   7 days* and counts under Failed, not Succeeded, in Stats, the Archive filters
@@ -81,13 +83,43 @@ last.
   day. (`src/lib/lateFail.ts`, `src/app/api/streaks/[id]/fail/route.ts`, tested in
   `tests/lateFail.test.ts`.)
 - **Type the name.** The only place the app asks to type the streakment's name
-  back: **Finish and Archive**, **Archive and Infinite** and this **Failed**, all
-  on a streakment that has reached its succeeded date. Capital letters don't
-  matter, and what a phone keyboard swaps in on its own (curly quotes, dashes) is
-  accepted. A normal Failed, Archive early, Stop and Rename never ask
-  (`src/lib/confirm.ts`, guarded by `tests/confirm.test.ts`).
+  back: this **Failed**, on a streakment that has reached its succeeded date.
+  Capital letters don't matter, and what a phone keyboard swaps in on its own
+  (curly quotes, dashes) is accepted. Finish and Archive, Archive and Infinite, a
+  normal Failed, Archive early, Stop and Rename never ask (`src/lib/confirm.ts`,
+  guarded by `tests/confirm.test.ts`).
 - The daily emails are not recalled: if its succeeded day has passed, the
   succeeded email may already have gone out.
+
+## Journal and the Journey
+
+A place to write what I am going through on an **Accept Challenge** or a **Become
+Legend**: what pulls me, what I notice, what I am proud of. It lives in the
+**History** button of the card (the Challenge card has one now too), in a sheet
+called the Journey.
+
+- **A Legend** gets two tabs, **Journal** and **Failed**, each with its count (a
+  zero shows too). **A Challenge** fails once and ends, so it has no failed
+  history: its sheet is the journal alone, with no tabs and no failed count.
+- **The Journal tab** lists the notes, newest first, each with the date and time
+  it was written. The box to write the next one is pinned under the list, so it is
+  always in reach however long the journal gets. **The Failed tab** lists every
+  time a Legend failed.
+- **A note is final.** At most 500 words (counted, and a longer one is refused,
+  never cut short). Once saved it can't be edited or deleted: the only routes are
+  `GET` and `POST`. What is typed is kept in memory (never in storage) while the
+  sheet is open and shut, so a stray tap outside doesn't lose a long note; saving
+  clears it.
+- **Who can write.** A running, paused or succeeded Challenge or Legend can. An
+  archived one is read-only (and shows "Archived. The journal is locked."), and an
+  Infinite has no journal.
+- **Nothing loads whole.** The sheet opens with the first page of each list and
+  its total; **Show more** asks the server for the next 20 and only exists once
+  there is more than a page (`src/app/api/streaks/[id]/journey`, `/journal` and
+  `/fails`, `src/lib/journal.ts`, tested in `tests/journal.test.ts`).
+- **One new table.** `journal` (section 6 of `schema.sql`) changes nothing that
+  already exists. Until it is created only the journal says so; the rest of the
+  app, and the Failed tab, keep working.
 
 ## Streak card
 
@@ -150,7 +182,8 @@ The quotes live in `src/lib/quotes.ts`.
    pooled connection string.
 2. **Schema.** In the Neon SQL editor, run `schema.sql` **once, in full**, on
    the new database. It is the whole schema (the app never changes tables
-   itself) and is safe to run again.
+   itself) and is safe to run again. On a database that already exists, run it
+   again (or just section 6, the journal) before deploying a version that has it.
 3. **Environment variables** (Vercel → Settings → Environment Variables, or
    `.env.local` for local use; see `.env.example`):
 
@@ -172,7 +205,7 @@ Locally: `npm ci`, then `npm run dev`.
 ## Checks
 
 `npm test` (unit tests: rules, view model, sorting, stats, quotes, dates,
-colours, emails, the streak card, a late Failed, the name check), `npm run typecheck`, `npm run lint`, `npm run build`.
+colours, emails, the streak card, a late Failed, the name check, the journal), `npm run typecheck`, `npm run lint`, `npm run build`.
 
 ## Notes
 

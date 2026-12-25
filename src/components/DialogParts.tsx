@@ -84,8 +84,8 @@ export function Note({
   );
 }
 
-/** "Type the name to confirm". Asked at one moment only: archiving, or marking
- *  Failed, a streakment that has already reached its succeeded date. */
+/** "Type the name to confirm". Asked at one moment only: marking Failed a
+ *  streakment that has already reached its succeeded date. */
 export function ConfirmName({
   name,
   value,

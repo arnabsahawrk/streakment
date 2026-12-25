@@ -1,6 +1,6 @@
-/** The name check, asked at exactly one moment: archiving, or marking Failed, a
- *  streakment that has already reached its succeeded date. It never appears on a
- *  normal Failed, an early archive, Stop or Rename.
+/** The name check, asked at exactly one moment: marking Failed a streakment that
+ *  has already reached its succeeded date. It never appears on a normal Failed,
+ *  Finish and Archive, Archive and Infinite, an early archive, Stop or Rename.
  *
  *  It is forgiving only about what a phone keyboard does on its own: capital
  *  letters, curly quotes and dashes, an ellipsis, odd spaces. So typing the name
